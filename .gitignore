@@ -1,0 +1,79 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+*.egg
+venv/
+.venv/
+env/
+.env
+
+# Database
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+
+# Storage & Temporary Files
+backend/storage/videos/**
+!backend/storage/videos/**/.gitkeep
+backend/storage/thumbnails/**
+!backend/storage/thumbnails/**/.gitkeep
+backend/storage/processed/**
+!backend/storage/processed/**/.gitkeep
+backend/storage/exports/**
+!backend/storage/exports/**/.gitkeep
+backend/storage/temporary/**
+!backend/storage/temporary/**/.gitkeep
+backend/storage/audit_frames/**
+backend/storage/live_url.txt
+
+# Executables & Tools
+*.exe
+backend/tools/
+
+# Models & Weights
+*.pt
+*.pth
+*.onnx
+!backend/models/.gitkeep
+
+# Datasets (Large video and image archives)
+datasets/soccernet_tracking/*
+!datasets/soccernet_tracking/.gitkeep
+datasets/soccernet_calibration/*
+!datasets/soccernet_calibration/.gitkeep
+datasets/infactory_ball/*
+!datasets/infactory_ball/.gitkeep
+*.zip
+*.tar
+*.tar.gz
+
+# Media files
+*.mp4
+*.webm
+*.avi
+*.mov
+*.mkv
+
+# Node
+node_modules/
+frontend/dist/
+.netlify/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log

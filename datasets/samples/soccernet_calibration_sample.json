@@ -1,0 +1,72 @@
+{
+  "image": "SN_CALIB_001.jpg",
+  "dataset": "SoccerNet Camera Calibration 2023",
+  "resolution": [1920, 1080],
+  "pitch_dimensions": {
+    "length": 105.0,
+    "width": 68.0
+  },
+  "keypoints": [
+    {
+      "name": "corner_top_left",
+      "image_point": [180.0, 240.0],
+      "pitch_point": [0.0, 0.0]
+    },
+    {
+      "name": "corner_bottom_left",
+      "image_point": [80.0, 920.0],
+      "pitch_point": [0.0, 68.0]
+    },
+    {
+      "name": "halfway_top",
+      "image_point": [950.0, 245.0],
+      "pitch_point": [52.5, 0.0]
+    },
+    {
+      "name": "halfway_bottom",
+      "image_point": [955.0, 925.0],
+      "pitch_point": [52.5, 68.0]
+    },
+    {
+      "name": "center_spot",
+      "image_point": [952.0, 580.0],
+      "pitch_point": [52.5, 34.0]
+    },
+    {
+      "name": "penalty_spot_left",
+      "image_point": [380.0, 580.0],
+      "pitch_point": [11.0, 34.0]
+    },
+    {
+      "name": "penalty_area_top_left",
+      "image_point": [480.0, 370.0],
+      "pitch_point": [16.5, 13.84]
+    },
+    {
+      "name": "penalty_area_bottom_left",
+      "image_point": [475.0, 790.0],
+      "pitch_point": [16.5, 54.16]
+    }
+  ],
+  "lines": [
+    {
+      "name": "Touchline top",
+      "points": [[180.0, 240.0], [950.0, 245.0], [1720.0, 250.0]]
+    },
+    {
+      "name": "Touchline bottom",
+      "points": [[80.0, 920.0], [955.0, 925.0], [1830.0, 930.0]]
+    },
+    {
+      "name": "Halfway line",
+      "points": [[950.0, 245.0], [955.0, 925.0]]
+    }
+  ],
+  "camera": {
+    "homography_matrix_3x3": [
+      [1.152e-01, 2.041e-03, -1.820e+01],
+      [-1.420e-03, 1.250e-01, -2.850e+01],
+      [-1.500e-05, 3.200e-05, 1.000e+00]
+    ]
+  }
+}

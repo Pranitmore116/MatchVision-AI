@@ -1,0 +1,19 @@
+{
+  "settings_version": "0.0.8",
+  "datasets_dir": "C:\\Users\\Admin\\Desktop\\cv 1\\datasets",
+  "weights_dir": "weights",
+  "runs_dir": "runs",
+  "uuid": "67e5d2123688a303b8c4a36d7d75efe9e59b0a152e92e58d5bbd62575a326d31",
+  "sync": true,
+  "api_key": "",
+  "openai_api_key": "",
+  "clearml": true,
+  "comet": true,
+  "dvc": true,
+  "mlflow": true,
+  "raytune": true,
+  "tensorboard": false,
+  "wandb": false,
+  "vscode_msg": true,
+  "openvino_msg": true
+}

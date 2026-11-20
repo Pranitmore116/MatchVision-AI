@@ -1,0 +1,134 @@
+{
+  "sequence": "SNMOT-060-SAMPLE",
+  "dataset": "SoccerNet Tracking 2023",
+  "fps": 25.0,
+  "resolution": [1920, 1080],
+  "categories": {
+    "0": "player",
+    "1": "goalkeeper",
+    "2": "referee",
+    "3": "ball"
+  },
+  "annotations": [
+    {
+      "frame": 0,
+      "track_id": 1,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team A",
+      "bbox": [420.0, 310.0, 65.0, 140.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 0,
+      "track_id": 2,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team A",
+      "bbox": [580.0, 340.0, 60.0, 135.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 0,
+      "track_id": 3,
+      "category": "goalkeeper",
+      "class_id": 1,
+      "team": "Team A",
+      "bbox": [150.0, 380.0, 70.0, 150.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 0,
+      "track_id": 4,
+      "category": "referee",
+      "class_id": 2,
+      "team": "Referee",
+      "bbox": [800.0, 320.0, 55.0, 130.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 0,
+      "track_id": 10,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team B",
+      "bbox": [1100.0, 305.0, 62.0, 138.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 0,
+      "track_id": 99,
+      "category": "ball",
+      "class_id": 3,
+      "team": null,
+      "bbox": [590.0, 460.0, 18.0, 18.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 1,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team A",
+      "bbox": [423.0, 310.0, 65.0, 140.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 2,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team A",
+      "bbox": [584.0, 339.0, 60.0, 135.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 3,
+      "category": "goalkeeper",
+      "class_id": 1,
+      "team": "Team A",
+      "bbox": [151.0, 380.0, 70.0, 150.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 4,
+      "category": "referee",
+      "class_id": 2,
+      "team": "Referee",
+      "bbox": [802.0, 320.0, 55.0, 130.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 10,
+      "category": "player",
+      "class_id": 0,
+      "team": "Team B",
+      "bbox": [1096.0, 306.0, 62.0, 138.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    },
+    {
+      "frame": 1,
+      "track_id": 99,
+      "category": "ball",
+      "class_id": 3,
+      "team": null,
+      "bbox": [595.0, 458.0, 18.0, 18.0],
+      "confidence": 1.0,
+      "visibility": 1.0
+    }
+  ]
+}
