@@ -31,6 +31,7 @@ import {
 } from '../hooks/useApi';
 import { useAnalysisSession } from '../context/AnalysisContext';
 import { apiClient } from '../api/client';
+import { useSafeMediaUrl } from '../hooks/useSafeMediaUrl';
 import { LoadingState } from '../components/shared/LoadingState';
 
 export const VideoStudio: React.FC = () => {
@@ -118,6 +119,18 @@ export const VideoStudio: React.FC = () => {
   const metadata = summaryData?.metadata;
   const tracksSummary = summaryData?.tracks_summary;
   const ballSummary = summaryData?.ball_summary;
+
+  const { mediaUrl: safeAnnotatedUrl, fetchFailed: annotatedFetchFailed } = useSafeMediaUrl(
+    currentJob?.status === 'completed' ? apiClient.getAnnotatedVideoStreamUrl(selectedJobId) : undefined
+  );
+  const { mediaUrl: safeRawUrl, fetchFailed: rawFetchFailed } = useSafeMediaUrl(
+    currentJob?.video_id ? apiClient.getVideoStreamUrl(currentJob.video_id) : undefined
+  );
+  const { mediaUrl: safePosterUrl } = useSafeMediaUrl(
+    videoData?.thumbnail_path && currentJob?.video_id
+      ? apiClient.getVideoThumbnailUrl(currentJob.video_id)
+      : undefined
+  );
 
   return (
     <div className="space-y-6">
@@ -289,13 +302,13 @@ export const VideoStudio: React.FC = () => {
                 currentJob?.status === 'completed' ? (
                   <video
                     ref={videoRef}
-                    key={`annotated-${selectedJobId}`}
+                    key={`annotated-${selectedJobId}-${safeAnnotatedUrl || ''}`}
                     controls
                     autoPlay
                     muted
                     playsInline
                     preload="auto"
-                    poster={videoData?.thumbnail_path ? apiClient.getVideoThumbnailUrl(currentJob.video_id) : undefined}
+                    poster={safePosterUrl}
                     onLoadedMetadata={() => {
                       if (videoPlaybackTime > 0 && videoRef.current && videoRef.current.duration > videoPlaybackTime) {
                         videoRef.current.currentTime = videoPlaybackTime;
@@ -315,7 +328,7 @@ export const VideoStudio: React.FC = () => {
                       setVideoLoading(false);
                     }}
                     className="w-full h-full object-contain cursor-pointer"
-                    src={apiClient.getAnnotatedVideoStreamUrl(selectedJobId)}
+                    src={safeAnnotatedUrl}
                   >
                     Your browser does not support HTML5 video streaming.
                   </video>
@@ -346,13 +359,13 @@ export const VideoStudio: React.FC = () => {
                 )
               ) : (
                 <video
-                  key={`raw-${currentJob?.video_id}`}
+                  key={`raw-${currentJob?.video_id}-${safeRawUrl || ''}`}
                   controls
                   autoPlay
                   muted
                   playsInline
                   preload="auto"
-                  poster={videoData?.thumbnail_path ? apiClient.getVideoThumbnailUrl(currentJob.video_id) : undefined}
+                  poster={safePosterUrl}
                   onLoadedData={() => setVideoLoading(false)}
                   onCanPlay={() => setVideoLoading(false)}
                   onError={() => {
@@ -360,14 +373,14 @@ export const VideoStudio: React.FC = () => {
                     setVideoLoading(false);
                   }}
                   className="w-full h-full object-contain cursor-pointer"
-                  src={apiClient.getVideoStreamUrl(currentJob?.video_id || '')}
+                  src={safeRawUrl}
                 >
                   Your browser does not support HTML5 video streaming.
                 </video>
               )}
 
               {/* Video Loading Spinner Overlay */}
-              {videoLoading && !videoError && (
+              {videoLoading && !videoError && !annotatedFetchFailed && !rawFetchFailed && (
                 <div className="absolute inset-0 bg-black/50 backdrop-blur-xs flex flex-col items-center justify-center gap-2 pointer-events-none z-10">
                   <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
                   <span className="text-xs font-mono text-slate-300">Buffering video stream...</span>
@@ -375,7 +388,7 @@ export const VideoStudio: React.FC = () => {
               )}
 
               {/* Error fallback overlay */}
-              {videoError && (
+              {(videoError || (viewMode === 'annotated' ? annotatedFetchFailed : rawFetchFailed)) && (
                 <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
                   <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
                   <h4 className="text-sm font-bold text-white mb-1">Video Stream Unavailable in Static Cloud Mode</h4>

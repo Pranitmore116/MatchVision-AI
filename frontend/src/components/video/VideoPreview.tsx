@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { AlertCircle, Play, Film } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { AlertCircle, Film, Loader2 } from 'lucide-react';
 import { Video } from '../../types';
 import { apiClient } from '../../api/client';
+import { useSafeMediaUrl } from '../../hooks/useSafeMediaUrl';
 
 interface VideoPreviewProps {
   video: Video;
@@ -9,8 +10,15 @@ interface VideoPreviewProps {
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
   const [hasError, setHasError] = useState(false);
-  const streamUrl = apiClient.getVideoStreamUrl(video.id);
-  const thumbnailUrl = video.thumbnail_path ? apiClient.getVideoThumbnailUrl(video.id) : undefined;
+  const rawStreamUrl = apiClient.getVideoStreamUrl(video.id);
+  const rawThumbUrl = video.thumbnail_path ? apiClient.getVideoThumbnailUrl(video.id) : undefined;
+
+  const { mediaUrl: streamUrl, isFetchingMedia, fetchFailed } = useSafeMediaUrl(rawStreamUrl);
+  const { mediaUrl: thumbnailUrl } = useSafeMediaUrl(rawThumbUrl);
+
+  useEffect(() => {
+    setHasError(false);
+  }, [rawStreamUrl]);
 
   return (
     <div className="bg-[#141824] border border-[#23293b] rounded-xl overflow-hidden">
@@ -25,7 +33,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
       </div>
 
       <div className="relative aspect-video bg-black flex items-center justify-center">
-        {hasError ? (
+        {hasError || fetchFailed ? (
           <div className="p-6 text-center text-slate-400 flex flex-col items-center">
             <AlertCircle className="w-8 h-8 text-amber-400 mb-2" />
             <p className="text-sm font-medium text-slate-300">Video preview playback issue</p>
@@ -33,6 +41,11 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
               Your browser may not support inline playback of this video codec ({video.codec || 'format'}).
               The raw video file is stored securely on the server and is accessible for analysis.
             </p>
+          </div>
+        ) : isFetchingMedia || !streamUrl ? (
+          <div className="p-6 text-center text-slate-400 flex flex-col items-center gap-2">
+            <Loader2 className="w-7 h-7 text-emerald-400 animate-spin" />
+            <p className="text-xs font-mono text-slate-400">Loading video stream from local engine...</p>
           </div>
         ) : (
           <video
