@@ -31,7 +31,7 @@ export const App: React.FC = () => {
     <QueryClientProvider client={queryClient}>
       <AnalysisProvider>
         <ToastProvider>
-          <BrowserRouter>
+          <BrowserRouter basename={import.meta.env.BASE_URL}>
             <Routes>
               <Route path="/" element={<AppShell />}>
                 {/* Default landing page is Match Analysis */}

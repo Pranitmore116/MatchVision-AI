@@ -378,9 +378,9 @@ export const VideoStudio: React.FC = () => {
               {videoError && (
                 <div className="absolute inset-0 bg-slate-950/90 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
                   <AlertCircle className="w-10 h-10 text-amber-400 mb-3" />
-                  <h4 className="text-sm font-bold text-white mb-1">Video Stream Playback Issue</h4>
+                  <h4 className="text-sm font-bold text-white mb-1">Video Stream Unavailable in Static Cloud Mode</h4>
                   <p className="text-xs text-slate-400 max-w-md mb-4">
-                    Your browser encountered an issue decoding the stream directly, or the video file is still syncing.
+                    Annotated MP4 video files require the local Python CV engine running on your machine. All extracted frame detections, ByteTrack trajectories, and tactical telemetry remain fully interactive below.
                   </p>
                   <div className="flex items-center gap-3">
                     <button

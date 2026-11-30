@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>MatchVision AI</title>
+    <script>
+      (function () {
+        var base = '/MatchVision-AI/';
+        var loc = window.location;
+        var target = loc.pathname + loc.search + loc.hash;
+        sessionStorage.setItem('spa_redirect', target);
+        if (loc.pathname.indexOf(base) === 0) {
+          loc.replace(loc.origin + base);
+        } else {
+          loc.replace(loc.origin + '/');
+        }
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

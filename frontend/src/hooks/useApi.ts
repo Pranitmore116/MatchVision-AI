@@ -207,6 +207,10 @@ export function usePitchSnapshot(jobId?: string, timestamp?: number) {
     queryKey: jobId ? QUERY_KEYS.pitchSnapshot(jobId, timestamp) : ['tactical', 'null', 'pitch'],
     queryFn: () => (jobId ? apiClient.getPitchSnapshot(jobId, timestamp) : Promise.reject('No ID')),
     enabled: Boolean(jobId),
+    staleTime: 60000,
+    gcTime: 300000,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

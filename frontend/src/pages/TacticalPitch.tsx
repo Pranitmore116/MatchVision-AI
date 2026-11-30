@@ -112,18 +112,18 @@ export const TacticalPitch: React.FC = () => {
     if (x == null) return 525;
     if (!calibData?.is_calibrated) {
       // Map normalized image coordinates across actual video width
-      return Math.min(1040, Math.max(10, (x / videoW) * 1050));
+      return Number(Math.min(1040, Math.max(10, (x / videoW) * 1050)).toFixed(2));
     }
-    return (x / pitchL) * 1050;
+    return Number(((x / pitchL) * 1050).toFixed(2));
   };
 
   const scaleY = (y: number | null) => {
     if (y == null) return 340;
     if (!calibData?.is_calibrated) {
       // Map normalized image coordinates across actual video height
-      return Math.min(670, Math.max(10, (y / videoH) * 680));
+      return Number(Math.min(670, Math.max(10, (y / videoH) * 680)).toFixed(2));
     }
-    return (y / pitchW) * 680;
+    return Number(((y / pitchW) * 680).toFixed(2));
   };
 
   // Calibration Form State
@@ -501,30 +501,33 @@ export const TacticalPitch: React.FC = () => {
                     <g
                       key={player.track_id}
                       transform={`translate(${cx}, ${cy})`}
-                      className="cursor-pointer group select-none"
+                      className="cursor-pointer select-none"
+                      style={{ transition: 'none' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedPlayer(player);
                       }}
                     >
-                      {/* Selection Highlight Ring - Solid dashed ring without scale jumping */}
+                      {/* Selection Highlight Ring - Fixed decorative halo without shifting origin */}
                       {isSelected && (
                         <circle
                           r="16"
                           fill="none"
                           stroke="#22c55e"
-                          strokeWidth="2.5"
+                          strokeWidth="2"
                           strokeDasharray="4 3"
+                          className="pointer-events-none"
+                          shapeRendering="geometricPrecision"
                         />
                       )}
 
-                      {/* Main Player Pin - Static geometry without transition to prevent any to-and-fro jitter */}
+                      {/* Main Player Pin - Fixed 2px strokeWidth to avoid subpixel boundary jumps */}
                       <circle
                         r={11}
                         fill={fillColor}
                         stroke={strokeColor}
-                        strokeWidth={isSelected ? '2.5' : '1.5'}
-                        className="group-hover:opacity-90"
+                        strokeWidth="2"
+                        shapeRendering="geometricPrecision"
                       />
                       <text
                         y="3.5"
