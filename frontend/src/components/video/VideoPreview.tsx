@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertCircle, Film, Loader2 } from 'lucide-react';
 import { Video } from '../../types';
-import { apiClient } from '../../api/client';
+import { apiClient, isStaticHost } from '../../api/client';
 import { useSafeMediaUrl } from '../../hooks/useSafeMediaUrl';
 
 interface VideoPreviewProps {
@@ -10,8 +10,10 @@ interface VideoPreviewProps {
 
 export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
   const [hasError, setHasError] = useState(false);
-  const rawStreamUrl = apiClient.getVideoStreamUrl(video.id);
-  const rawThumbUrl = video.thumbnail_path ? apiClient.getVideoThumbnailUrl(video.id) : undefined;
+  const staticOnly = isStaticHost();
+  const rawStreamUrl = staticOnly ? undefined : apiClient.getVideoStreamUrl(video.id);
+  const rawThumbUrl =
+    !staticOnly && video.thumbnail_path ? apiClient.getVideoThumbnailUrl(video.id) : undefined;
 
   const { mediaUrl: streamUrl, isFetchingMedia, fetchFailed } = useSafeMediaUrl(rawStreamUrl);
   const { mediaUrl: thumbnailUrl } = useSafeMediaUrl(rawThumbUrl);
@@ -33,7 +35,15 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
       </div>
 
       <div className="relative aspect-video bg-black flex items-center justify-center">
-        {hasError || fetchFailed ? (
+        {staticOnly ? (
+          <div className="p-6 text-center text-slate-400 flex flex-col items-center">
+            <Film className="w-8 h-8 text-emerald-400 mb-2 opacity-80" />
+            <p className="text-sm font-medium text-slate-200">Static Cloud Mode — Match Data Ready</p>
+            <p className="text-xs text-slate-400 mt-1 max-w-sm leading-relaxed">
+              Video files are stored locally on your machine. Run <code className="text-emerald-400 font-mono">start_matchvision.bat</code> to stream raw & annotated MP4 videos, or explore Tactical Pitch, Player & Team Analytics directly.
+            </p>
+          </div>
+        ) : hasError || fetchFailed ? (
           <div className="p-6 text-center text-slate-400 flex flex-col items-center">
             <AlertCircle className="w-8 h-8 text-amber-400 mb-2" />
             <p className="text-sm font-medium text-slate-300">Video preview playback issue</p>

@@ -223,36 +223,45 @@ async function tryAutoConnectLocalEngine(): Promise<boolean> {
       return true;
     }
   } catch {
-    // Local Python engine not running
+    // Clear stale auto-detected loopback session if local backend stopped/restarted
+    window.sessionStorage.removeItem(AUTO_BACKEND_SESSION_KEY);
+    if (!window.localStorage.getItem(BACKEND_STORAGE_KEY) && !import.meta.env.VITE_API_BASE_URL) {
+      api.defaults.baseURL = '/api';
+      if (isStaticHost()) {
+        api.defaults.adapter = staticAdapter;
+      }
+    }
   }
   return false;
 }
 
-if (isStaticHost()) {
-  api.defaults.adapter = async (config) => {
-    const fallback = getFallbackData(config.url || '', config.params, config.method);
-    if (fallback !== null) {
-      return {
-        data: fallback,
-        status: 200,
-        statusText: 'OK (GitHub Standalone)',
-        headers: { 'content-type': 'application/json' },
-        config,
-      };
-    }
-    return Promise.reject({
-      message:
-        'Live video upload & YOLOv8 processing require a connected Python CV backend. Run start_matchvision.bat locally (http://localhost:8000) or set your Backend URL in Settings.',
+const staticAdapter = async (config: any) => {
+  const fallback = getFallbackData(config.url || '', config.params, config.method);
+  if (fallback !== null) {
+    return {
+      data: fallback,
+      status: 200,
+      statusText: 'OK (GitHub Standalone)',
+      headers: { 'content-type': 'application/json' },
       config,
-      response: {
-        status: 503,
-        data: {
-          detail:
-            'Static GitHub Pages mode active (read-only showcase). Run the local Python backend on http://localhost:8000 to ingest & process new videos.',
-        },
+    };
+  }
+  return Promise.reject({
+    message:
+      'Local Python CV backend (port 8000) is not running. Start start_matchvision.bat on your PC, then retry.',
+    config,
+    response: {
+      status: 503,
+      data: {
+        detail:
+          'Local Python CV backend (port 8000) is offline. Run start_matchvision.bat to enable video upload & YOLOv8 processing.',
       },
-    });
-  };
+    },
+  });
+};
+
+if (isStaticHost()) {
+  api.defaults.adapter = staticAdapter;
 }
 
 api.interceptors.response.use(
@@ -281,6 +290,24 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+async function ensureLiveBackendForMutation(): Promise<void> {
+  const hostIsStatic =
+    typeof window !== 'undefined' &&
+    STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix));
+  const hasExplicitCustomBackend =
+    Boolean(import.meta.env.VITE_API_BASE_URL) ||
+    (typeof window !== 'undefined' && Boolean(window.localStorage.getItem(BACKEND_STORAGE_KEY)));
+
+  if (hostIsStatic && !hasExplicitCustomBackend) {
+    const connected = await tryAutoConnectLocalEngine();
+    if (!connected) {
+      throw new Error(
+        'Local Python CV backend (port 8000) is not running. Double-click start_matchvision.bat on your PC, then retry.'
+      );
+    }
+  }
+}
 
 export const apiClient = {
   // Health
@@ -317,14 +344,7 @@ export const apiClient = {
     file: File,
     onProgress?: (percent: number) => void
   ): Promise<VideoUploadResponse> => {
-    if (isStaticHost()) {
-      const connected = await tryAutoConnectLocalEngine();
-      if (!connected) {
-        throw new Error(
-          'Live video upload & YOLOv8 processing require your local Python CV backend running on port 8000. Run start_matchvision.bat (or open http://localhost:8000), then click Start Ingestion again.'
-        );
-      }
-    }
+    await ensureLiveBackendForMutation();
     // 2.5MB chunk size guarantees safety under any tunnel / reverse proxy limits (Cloudflare, Bore, Nginx)
     const CHUNK_SIZE = 2.5 * 1024 * 1024;
 
@@ -421,6 +441,7 @@ export const apiClient = {
     videoId: string,
     config?: Partial<AnalysisConfig>
   ): Promise<AnalysisJob> => {
+    await ensureLiveBackendForMutation();
     const res = await api.post<AnalysisJob>(`/videos/${videoId}/analyze`, {
       config: config
         ? {
