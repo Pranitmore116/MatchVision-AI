@@ -330,12 +330,12 @@ export const MatchAnalysis: React.FC = () => {
 
                       <div className="p-3 rounded-xl bg-[#161b28] border border-[#232a3e] text-center">
                         <Shield className="w-4 h-4 text-amber-400 mx-auto mb-1" />
-                        <p className="text-[10px] text-slate-400 uppercase font-semibold">Match Officials</p>
+                        <p className="text-[10px] text-slate-400 uppercase font-semibold">Referees</p>
                         <p className="font-mono text-base font-bold text-amber-400 mt-0.5">
                           {summaryData.metadata.referees ?? 0}
                         </p>
                         <span className="text-[9px] text-slate-500 font-mono">
-                          {summaryData.metadata.goalkeepers ?? 0} Goalkeepers
+                          {summaryData.metadata.goalkeepers ?? 0} Team GKs tracked
                         </span>
                       </div>
 

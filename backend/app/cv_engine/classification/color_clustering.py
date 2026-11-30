@@ -60,7 +60,7 @@ class TeamColorClusterer:
         Check if an RGB color matches standard soccer referee kits:
         1. Neon Yellow / Volt / Bright Lime
         2. Neon Orange / Amber
-        3. Pure Black / Dark Charcoal
+        3. True Jet-Black (only when outfield kits are not dark)
         4. Bright Turquoise / Cyan
         5. Neon Pink
         """
@@ -69,24 +69,34 @@ class TeamColorClusterer:
         hsv_1px = cv2.cvtColor(rgb_1px, cv2.COLOR_RGB2HSV)[0, 0]
         h, s, v = int(hsv_1px[0]), int(hsv_1px[1]), int(hsv_1px[2])
 
-        # 1. Neon Yellow / Lime (OpenCV Hue: 20-45, high saturation and value)
-        if 20 <= h <= 48 and s >= 55 and v >= 120:
+        # 1. Neon Yellow / Lime (OpenCV Hue: 22-45, high saturation and brightness)
+        if 22 <= h <= 45 and s >= 85 and v >= 135:
             return True, 0.92
 
-        # 2. Neon Orange / Amber (OpenCV Hue: 6-19, high saturation and value)
-        if 6 <= h <= 19 and s >= 100 and v >= 135:
+        # 2. Neon Orange / Amber (OpenCV Hue: 7-19, high saturation and value)
+        if 7 <= h <= 19 and s >= 115 and v >= 140:
             return True, 0.90
 
-        # 3. All-Black / Charcoal (Classic FIFA Referee: very low value/brightness)
-        if v < 55 and s < 110:
-            return True, 0.88
+        # 3. True Jet-Black FIFA Referee (strictly dark & desaturated; skips navy/shadowed outfield kits)
+        if v < 36 and s < 70:
+            # Ensure neither outfield cluster is itself dark before calling black a referee
+            if (
+                not self.is_fitted
+                or (
+                    self.team_a_center is not None
+                    and self.team_b_center is not None
+                    and float(np.mean(self.team_a_center)) > 75.0
+                    and float(np.mean(self.team_b_center)) > 75.0
+                )
+            ):
+                return True, 0.86
 
-        # 4. Bright Turquoise / Cyan (OpenCV Hue: 82-102, high sat and val)
-        if 82 <= h <= 102 and s >= 75 and v >= 130:
+        # 4. Bright Turquoise / Cyan (OpenCV Hue: 84-100, high sat and val)
+        if 84 <= h <= 100 and s >= 95 and v >= 140:
             return True, 0.85
 
-        # 5. Neon Pink / Magenta (OpenCV Hue: 150-175, high sat and val)
-        if 150 <= h <= 175 and s >= 90 and v >= 125:
+        # 5. Neon Pink / Magenta (OpenCV Hue: 152-172, high sat and val)
+        if 152 <= h <= 172 and s >= 105 and v >= 135:
             return True, 0.88
 
         return False, 0.0
@@ -107,10 +117,7 @@ class TeamColorClusterer:
             and team in ('team_a', 'team_b', 'referee', 'unknown')
         """
         if not self.is_fitted or self.team_a_center is None or self.team_b_center is None:
-            # Check referee color standalone even before full clustering warmup
-            is_ref, ref_conf = self.is_referee_color(color)
-            if is_ref:
-                return "referee", "referee", ref_conf
+            # Wait for outfield cluster warmup before assigning referee/player labels
             return "unknown", "unknown", 0.0
 
         dist_a = float(np.linalg.norm(color - self.team_a_center))
@@ -118,36 +125,33 @@ class TeamColorClusterer:
         total_dist = dist_a + dist_b + 1e-6
         min_dist = min(dist_a, dist_b)
 
-        # 1. Referee Detection: Check referee signature and cluster outlier status
+        # 1. Referee & Goalkeeper require strong outlier separation from BOTH outfield teams
         is_ref_kit, ref_score = self.is_referee_color(color)
-        sep = max(35.0, self.cluster_distance)
+        sep = max(40.0, self.cluster_distance)
+        outlier_thresh = max(48.0, 0.65 * sep)
 
-        # If it matches referee kit signature AND is significantly distant from the closer team cluster
-        if is_ref_kit and (min_dist > 0.35 * sep or abs(dist_a - dist_b) / total_dist < 0.20):
+        # Strict referee guard: must be BOTH a referee kit color AND well separated from both team clusters
+        if is_ref_kit and min_dist > max(42.0, 0.55 * sep):
             return "referee", "referee", max(0.85, ref_score)
 
-        # Distinct color outlier from both teams (e.g. min_dist > 0.45 * cluster separation)
-        if min_dist > max(35.0, 0.45 * sep):
-            # Check if positioned in goal mouth area -> Goalkeeper
+        # Distinct color outlier from both teams -> candidate Goalkeeper or Unknown
+        if min_dist > outlier_thresh:
+            # Check if positioned strictly inside/near penalty box -> Goalkeeper
             is_near_goal = False
             if pitch_pos is not None:
                 px, py = pitch_pos
-                if px < 20.0 or px > 85.0:  # Within 20m of either goal line
+                if (px < 22.0 or px > 83.0) and (14.0 <= py <= 54.0):
                     is_near_goal = True
-            elif bbox and frame_w and frame_h:
+            if not is_near_goal and bbox and frame_w and frame_h:
                 bx = (bbox[0] + bbox[2]) / 2.0
-                if bx < frame_w * 0.20 or bx > frame_w * 0.80:
+                if bx < frame_w * 0.12 or bx > frame_w * 0.88:
                     is_near_goal = True
 
             if is_near_goal and not is_ref_kit:
-                # Associate GK to closest team half or label goalkeeper
                 gk_team = "team_a" if dist_a <= dist_b else "team_b"
-                return "goalkeeper", gk_team, 0.85
+                return "goalkeeper", gk_team, 0.82
 
-            if is_ref_kit:
-                return "referee", "referee", 0.88
-
-            # Genuine unclassified outlier
+            # Genuine unclassified outlier (staff/edge) — never guess referee unless ref kit matched
             return "unknown", "unknown", 0.40
 
         # 2. Outfield Player Team Assignment

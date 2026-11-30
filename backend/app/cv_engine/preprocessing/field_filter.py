@@ -81,17 +81,19 @@ class FieldFilter:
 
         if contours:
             largest = max(contours, key=cv2.contourArea)
-            # If largest contour is substantial (> 8% of frame), it represents the playing surface
-            if cv2.contourArea(largest) > (small.shape[0] * small.shape[1] * 0.08):
+            # If largest contour is substantial (> 10% of frame), it represents the playing surface
+            if cv2.contourArea(largest) > (small.shape[0] * small.shape[1] * 0.10):
                 # Smooth outer polygon boundary
                 peri = cv2.arcLength(largest, True)
                 approx = cv2.approxPolyDP(largest, 0.004 * peri, True)
                 cv2.drawContours(field_mask_small, [approx], -1, 255, -1)
-            else:
+            elif cv2.contourArea(largest) > (small.shape[0] * small.shape[1] * 0.02):
                 cv2.drawContours(field_mask_small, [largest], -1, 255, -1)
         else:
-            # Fallback: assume central playing rectangle
-            field_mask_small[int(small.shape[0] * 0.20) : int(small.shape[0] * 0.95), :] = 255
+            # Close-up/non-pitch shot: restrict fallback only if overall turf pixels exist
+            green_ratio = float(np.count_nonzero(green_mask)) / max(1, green_mask.size)
+            if green_ratio > 0.08:
+                field_mask_small[int(small.shape[0] * 0.25) : int(small.shape[0] * 0.92), :] = 255
 
         # Upscale mask back to original resolution
         field_mask = cv2.resize(field_mask_small, (w, h), interpolation=cv2.INTER_NEAREST)
@@ -103,7 +105,8 @@ class FieldFilter:
         self,
         detections: List[Detection],
         frame: np.ndarray,
-        strict_pitch_check: bool = True
+        strict_pitch_check: bool = True,
+        force_mask_refresh: bool = False,
     ) -> Tuple[List[Detection], List[Detection]]:
         """
         Partition detections into:
@@ -117,7 +120,7 @@ class FieldFilter:
             return [], []
 
         h, w = frame.shape[:2]
-        pitch_mask = self.compute_field_mask(frame) if strict_pitch_check else None
+        pitch_mask = self.compute_field_mask(frame, force_refresh=force_mask_refresh) if strict_pitch_check else None
 
         valid: List[Detection] = []
         rejected: List[Detection] = []

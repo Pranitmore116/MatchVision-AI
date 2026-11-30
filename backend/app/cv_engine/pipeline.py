@@ -221,13 +221,37 @@ class SoccerCVPipeline:
                 )
                 total_detections_count += len(raw_detections)
 
-                # B. Spectator & Audience Filtering (Field-aware plausibility)
+                # B. Background Optical Flow & Camera Cut Detection
+                raw_person_bboxes = [d.bbox for d in raw_detections if d.class_name != "ball"]
+                cam_dx, cam_dy, is_camera_cut = self.camera_estimator.estimate_frame_movement(frame, raw_person_bboxes)
+
+                # C. Spectator & Audience Filtering (refresh pitch mask on camera cuts)
                 valid_detections, spectator_detections = self.field_filter.filter_and_classify_detections(
-                    raw_detections, frame, strict_pitch_check=True
+                    raw_detections, frame, strict_pitch_check=True, force_mask_refresh=is_camera_cut
                 )
 
-                # Separate pitch players and ball candidates
-                player_candidates = [d for d in valid_detections if d.class_name in ("player", "goalkeeper", "referee")]
+                # Separate pitch players and ball candidates, suppressing overlapping duplicate/partial boxes
+                raw_player_candidates = [d for d in valid_detections if d.class_name in ("player", "goalkeeper", "referee")]
+                raw_player_candidates.sort(key=lambda d: d.confidence, reverse=True)
+                player_candidates = []
+                for cand in raw_player_candidates:
+                    cx1, cy1, cx2, cy2 = cand.bbox
+                    c_area = max(1.0, (cx2 - cx1) * (cy2 - cy1))
+                    is_duplicate_box = False
+                    for kept in player_candidates:
+                        kx1, ky1, kx2, ky2 = kept.bbox
+                        ix1, iy1 = max(cx1, kx1), max(cy1, ky1)
+                        ix2, iy2 = min(cx2, kx2), min(cy2, ky2)
+                        if ix2 > ix1 and iy2 > iy1:
+                            inter = (ix2 - ix1) * (iy2 - iy1)
+                            k_area = max(1.0, (kx2 - kx1) * (ky2 - ky1))
+                            iou = inter / max(1.0, c_area + k_area - inter)
+                            iomin = inter / min(c_area, k_area)
+                            if iou > 0.45 or iomin > 0.65:
+                                is_duplicate_box = True
+                                break
+                    if not is_duplicate_box:
+                        player_candidates.append(cand)
                 predicted_ball_pos = self.ball_tracker.get_predicted_position()
                 ball_candidate = self.ball_detector.filter_ball_candidates(
                     valid_detections, predicted_pos=predicted_ball_pos
@@ -235,16 +259,22 @@ class SoccerCVPipeline:
                 if ball_candidate:
                     total_ball_detections_count += 1
 
-                # C. Background Optical Flow: Global Camera Movement Compensation
-                player_bboxes = [d.bbox for d in player_candidates]
-                cam_dx, cam_dy, is_camera_cut = self.camera_estimator.estimate_frame_movement(frame, player_bboxes)
-
-                # D. Layer A: Multi-Object Tracking (ByteTrack)
+                # D. Layer A: Multi-Object Tracking (ByteTrack with pan compensation & cut reset)
                 active_tracks = self.tracker.update(
                     detections=player_candidates,
                     frame_idx=frame_idx,
                     timestamp=timestamp,
+                    camera_shift=(cam_dx, cam_dy),
+                    is_camera_cut=is_camera_cut,
                 )
+
+                # Precompute calibrated pitch positions for GK box checks & cross-cut Re-ID
+                pitch_positions: Dict[int, tuple] = {}
+                if is_calibrated and H is not None and active_tracks:
+                    pts = np.array([[[t.bottom_center[0], t.bottom_center[1]]] for t in active_tracks], dtype=np.float32)
+                    proj = cv2.perspectiveTransform(pts, H)
+                    for idx_t, t in enumerate(active_tracks):
+                        pitch_positions[t.track_id] = (float(proj[idx_t, 0, 0]), float(proj[idx_t, 0, 1]))
 
                 # E. Team Classification & Temporal Smoothing
                 color_features: Dict[int, np.ndarray] = {}
@@ -253,17 +283,17 @@ class SoccerCVPipeline:
                         frame=frame,
                         tracks=active_tracks,
                         frame_idx=frame_idx,
+                        pitch_positions=pitch_positions,
                     )
-                    # Extract upper-body jersey appearance vectors for Re-ID (cached for speed)
+                    # Extract 6D jersey + shorts appearance vectors for Re-ID (cached for speed)
                     for t in active_tracks:
                         if t.track_id in cached_jersey_colors and (frame_idx % 12 != 0):
                             color_features[t.track_id] = cached_jersey_colors[t.track_id]
                         else:
-                            crop = self.team_classifier.extractor.extract_jersey_crop(frame, t.bbox)
-                            col = self.team_classifier.extractor.get_dominant_jersey_color(crop)
-                            if col is not None:
-                                cached_jersey_colors[t.track_id] = col
-                                color_features[t.track_id] = col
+                            emb = self.team_classifier.extractor.extract_appearance_embedding(frame, t.bbox)
+                            if emb is not None:
+                                cached_jersey_colors[t.track_id] = emb
+                                color_features[t.track_id] = emb
                 except Exception as e:
                     logger.warning(f"Team classification error on frame {frame_idx}: {e}")
 
@@ -274,6 +304,8 @@ class SoccerCVPipeline:
                         frame_idx=frame_idx,
                         timestamp=timestamp,
                         color_features=color_features,
+                        is_camera_cut=is_camera_cut,
+                        pitch_positions=pitch_positions,
                     )
                 except Exception as e:
                     logger.warning(f"Re-ID association error on frame {frame_idx}: {e}")
@@ -441,15 +473,30 @@ class SoccerCVPipeline:
                 if progress_callback:
                     pct = monitor.progress_percentage
                     stage = "processing"
+                    confirmed_now = sum(1 for p in self.reid_manager.players.values() if p.confirmed)
                     msg = (
                         f"Processing frame {monitor.processed_frames}/{target_process_frames} "
-                        f"({monitor.overall_fps:.1f} FPS, {len(active_tracks)} players, "
-                        f"{len(self.reid_manager.players)} unique players)"
+                        f"({monitor.overall_fps:.1f} FPS, {len(active_tracks)} active, "
+                        f"{confirmed_now} confirmed identities)"
                     )
                     progress_callback(pct, stage, msg, monitor.overall_fps, monitor.processed_frames, target_process_frames)
 
-            # Step 5: Finalize
+            # Step 5: Finalize & Consolidate Fragmented Identities
             monitor.finish()
+            id_remap = self.reid_manager.consolidate_identities()
+
+            # Sync consolidated persistent IDs, teams, and roles into frame history
+            if id_remap:
+                for fr in frames_data:
+                    for trk in fr.get("tracks", []):
+                        tid = trk.get("track_id")
+                        new_pid = self.reid_manager.track_to_persistent.get(tid) or id_remap.get(trk.get("persistent_id"))
+                        if new_pid and new_pid in self.reid_manager.players:
+                            auth_p = self.reid_manager.players[new_pid]
+                            trk["persistent_id"] = new_pid
+                            trk["display_id"] = new_pid
+                            trk["team"] = auth_p.team
+                            trk["class_name"] = auth_p.role
 
             # Compile summaries
             tracks_summary = self.track_manager.get_track_summary()
@@ -479,9 +526,12 @@ class SoccerCVPipeline:
 
             # Synchronize each track in tracks_summary to authoritative persistent team/role
             for trk_item in tracks_summary.get("tracks", []):
-                pid = trk_item.get("persistent_id")
+                tid = trk_item.get("track_id")
+                pid = self.reid_manager.track_to_persistent.get(tid) or id_remap.get(trk_item.get("persistent_id"))
                 if pid and pid in self.reid_manager.players:
                     auth_p = self.reid_manager.players[pid]
+                    trk_item["persistent_id"] = pid
+                    trk_item["display_id"] = pid
                     trk_item["team"] = auth_p.team
                     trk_item["class_name"] = auth_p.role
 

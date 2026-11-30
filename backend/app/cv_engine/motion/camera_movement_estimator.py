@@ -32,6 +32,8 @@ class CameraMovementEstimator:
         self.cut_displacement_thresh = cut_displacement_thresh
 
         self.prev_gray: Optional[np.ndarray] = None
+        self.prev_hist: Optional[np.ndarray] = None
+        self.prev_tiny_gray: Optional[np.ndarray] = None
         self.prev_points: Optional[np.ndarray] = None
         self.accumulated_x: float = 0.0
         self.accumulated_y: float = 0.0
@@ -42,6 +44,8 @@ class CameraMovementEstimator:
     def reset(self) -> None:
         """Reset motion state between jobs or videos."""
         self.prev_gray = None
+        self.prev_hist = None
+        self.prev_tiny_gray = None
         self.prev_points = None
         self.accumulated_x = 0.0
         self.accumulated_y = 0.0
@@ -90,9 +94,19 @@ class CameraMovementEstimator:
         bboxes = [[b[0] * scale, b[1] * scale, b[2] * scale, b[3] * scale] for b in (player_bboxes or [])]
         mask = self._create_background_mask(gray.shape, bboxes)
 
+        # Visual shot-cut detection via 16x16 HSV histogram correlation + 64x36 intensity MAD
+        # Prevents false cuts on low-texture green grass close-ups while catching true broadcast cuts
+        small_bgr = cv2.resize(frame, (160, 90), interpolation=cv2.INTER_AREA)
+        small_hsv = cv2.cvtColor(small_bgr, cv2.COLOR_BGR2HSV)
+        curr_hist = cv2.calcHist([small_hsv], [0, 1], None, [16, 16], [0, 180, 0, 256])
+        cv2.normalize(curr_hist, curr_hist)
+        curr_tiny_gray = cv2.resize(gray, (64, 36), interpolation=cv2.INTER_AREA).astype(np.float32)
+
         if self.prev_gray is None or self.prev_points is None:
             # First frame initialization
             self.prev_gray = gray
+            self.prev_hist = curr_hist
+            self.prev_tiny_gray = curr_tiny_gray
             self.prev_points = cv2.goodFeaturesToTrack(
                 gray,
                 maxCorners=self.max_features,
@@ -104,6 +118,18 @@ class CameraMovementEstimator:
             self.current_dy = 0.0
             self.is_cut = False
             return 0.0, 0.0, False
+
+        hist_corr = (
+            float(cv2.compareHist(self.prev_hist, curr_hist, cv2.HISTCMP_CORREL))
+            if self.prev_hist is not None
+            else 1.0
+        )
+        frame_mad = (
+            float(np.mean(np.abs(curr_tiny_gray - self.prev_tiny_gray)))
+            if self.prev_tiny_gray is not None
+            else 0.0
+        )
+        visual_cut = (hist_corr < 0.84) or (frame_mad > 30.0)
 
         # Compute Lucas-Kanade optical flow on background points
         new_points, status, _ = cv2.calcOpticalFlowPyrLK(
@@ -128,13 +154,16 @@ class CameraMovementEstimator:
         good_prev_arr = np.array(good_prev)
         good_curr_arr = np.array(good_curr)
 
-        # Check for camera cut: too few tracked points or massive global jump
-        if len(good_curr_arr) < self.min_tracked_points:
-            # Camera cut detected (scene switch, replay, or sudden angle change)
+        if visual_cut:
             self.is_cut = True
             self.current_dx = 0.0
             self.current_dy = 0.0
-            logger.info("Camera cut detected: sparse background feature points.")
+            logger.info(f"Camera cut detected (hist_corr={hist_corr:.2f}, mad={frame_mad:.1f}).")
+        elif len(good_curr_arr) < max(8, self.min_tracked_points // 2):
+            # Low texture (e.g., turf close-up or zoom) without visual cut -> zero shift, not a shot cut
+            self.is_cut = False
+            self.current_dx = 0.0
+            self.current_dy = 0.0
         else:
             diffs = good_curr_arr - good_prev_arr
             # Robust median displacement mapped back to original resolution scale
@@ -143,7 +172,7 @@ class CameraMovementEstimator:
 
             displacement = float(np.hypot(dx, dy))
             if displacement > self.cut_displacement_thresh:
-                # Sudden transition
+                # Sudden displacement jump
                 self.is_cut = True
                 self.current_dx = 0.0
                 self.current_dy = 0.0
@@ -160,10 +189,12 @@ class CameraMovementEstimator:
             gray,
             maxCorners=self.max_features,
             qualityLevel=self.quality_level,
-            minDistance=self.min_distance,
+            minDistance=max(4, int(self.min_distance * scale)),
             mask=mask,
         )
 
         self.prev_gray = gray
+        self.prev_hist = curr_hist
+        self.prev_tiny_gray = curr_tiny_gray
         self.prev_points = refreshed_pts
         return self.current_dx, self.current_dy, self.is_cut

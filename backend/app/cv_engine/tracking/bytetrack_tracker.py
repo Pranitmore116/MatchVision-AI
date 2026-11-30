@@ -126,7 +126,7 @@ class ByteTrackTracker(BaseTracker):
         match_thresh: float = 0.45,
         max_lost_frames: int = 45,
         max_history: int = 50,
-        max_coast_frames: int = 3,
+        max_coast_frames: int = 2,
     ):
         self.high_conf_thresh = high_conf_thresh
         self.low_conf_thresh = low_conf_thresh
@@ -147,11 +147,34 @@ class ByteTrackTracker(BaseTracker):
         self,
         detections: List[Detection],
         frame_idx: int,
-        timestamp: float
+        timestamp: float,
+        camera_shift: Tuple[float, float] = (0.0, 0.0),
+        is_camera_cut: bool = False,
     ) -> List[TrackedObject]:
         """
-        Process detections for the current frame with ByteTrack two-stage association.
+        Process detections for the current frame with ByteTrack two-stage association
+        plus global camera-pan compensation and camera-cut ghost suppression.
         """
+        cam_dx, cam_dy = camera_shift
+
+        if is_camera_cut:
+            # Expire ghost tracks from the previous camera shot so they don't coast or mis-associate
+            for t in self.tracks:
+                if t.state != TrackState.REMOVED:
+                    t.state = TrackState.LOST
+                    t.time_since_update = max(t.time_since_update + 1, self.max_coast_frames + 1)
+                    t.velocity = (0.0, 0.0)
+        elif abs(cam_dx) > 0.25 or abs(cam_dy) > 0.25:
+            # Shift active/lost bounding boxes by global background camera motion before IoU/proximity matching
+            for t in self.tracks:
+                if t.state != TrackState.REMOVED:
+                    t.bbox = [
+                        t.bbox[0] + cam_dx,
+                        t.bbox[1] + cam_dy,
+                        t.bbox[2] + cam_dx,
+                        t.bbox[3] + cam_dy,
+                    ]
+
         # Split detections into high and low confidence groups
         det_high: List[Detection] = []
         det_low: List[Detection] = []
@@ -201,19 +224,51 @@ class ByteTrackTracker(BaseTracker):
             self.next_track_id += 1
             self.tracks.append(new_track)
 
-        # Stage 4: Expire tracks that exceeded max_lost_frames
-        surviving_tracks = []
-        for t in self.tracks:
-            if t.time_since_update > self.max_lost_frames:
-                t.state = TrackState.REMOVED
-            else:
-                surviving_tracks.append(t)
-        self.tracks = surviving_tracks
+        # Stage 4: Expire stale lost tracks & suppress duplicate NEW / overlapping coasting outputs
+        live_candidates = [
+            t for t in self.tracks
+            if t.state != TrackState.REMOVED and (t.time_since_update <= self.max_lost_frames)
+        ]
+        # Established tracks (TRACKED/LOST with high hits) always outrank newly spawned NEW tracks
+        live_candidates.sort(
+            key=lambda t: (1 if t.state == TrackState.NEW else 0, t.time_since_update, -t.hits, t.track_id)
+        )
 
-        # Return all currently active tracks (either confirmed tracks or recent detections)
+        kept_tracks: List[SingleTrack] = []
+        suppressed_output_ids: Set[int] = set()
+        for cand in live_candidates:
+            is_dup = False
+            if cand.time_since_update <= self.max_coast_frames:
+                cx = (cand.bbox[0] + cand.bbox[2]) / 2.0
+                cy = (cand.bbox[1] + cand.bbox[3]) / 2.0
+                for kept in kept_tracks:
+                    if kept.time_since_update > self.max_coast_frames:
+                        continue
+                    iou = float(box_iou(cand.bbox, kept.bbox))
+                    kx = (kept.bbox[0] + kept.bbox[2]) / 2.0
+                    ky = (kept.bbox[1] + kept.bbox[3]) / 2.0
+                    k_diag = float(np.hypot(kept.bbox[2] - kept.bbox[0], kept.bbox[3] - kept.bbox[1]))
+                    dist = float(np.hypot(cx - kx, cy - ky))
+                    if iou > 0.45 or dist < max(12.0, 0.35 * k_diag):
+                        is_dup = True
+                        break
+            if is_dup:
+                if cand.state == TrackState.NEW or cand.hits <= 2:
+                    # Drop redundant newborn duplicate track permanently
+                    cand.state = TrackState.REMOVED
+                else:
+                    # Keep established track alive silently during brief overlap without double-emitting
+                    kept_tracks.append(cand)
+                    suppressed_output_ids.add(cand.track_id)
+            else:
+                kept_tracks.append(cand)
+        self.tracks = kept_tracks
+
+        # Return all active non-duplicate tracks
         active_output: List[TrackedObject] = []
         for t in self.tracks:
-            # Active if updated this frame OR confirmed track coasting within grace window
+            if t.track_id in suppressed_output_ids:
+                continue
             if (t.state == TrackState.TRACKED and t.time_since_update <= self.max_coast_frames) or (
                 t.state == TrackState.NEW and t.time_since_update == 0 and t.confidence >= self.high_conf_thresh
             ):

@@ -78,3 +78,31 @@ class JerseyFeatureExtractor:
         # Return mean or median color of dominant jersey pixels
         median_color = np.median(pixels, axis=0).astype(np.float32)
         return median_color
+
+    def extract_appearance_embedding(self, frame: np.ndarray, bbox: List[float]) -> Optional[np.ndarray]:
+        """
+        Extract a compact 6D appearance descriptor combining upper-torso RGB (jersey)
+        and lower-body RGB (shorts/socks) with green pitch masking for Re-ID matching.
+        """
+        upper_crop = self.extract_jersey_crop(frame, bbox)
+        upper_rgb = self.get_dominant_jersey_color(upper_crop)
+        if upper_rgb is None:
+            return None
+
+        x1, y1, x2, y2 = [int(v) for v in bbox]
+        box_w = x2 - x1
+        box_h = y2 - y1
+        lower_y1 = int(y1 + box_h * 0.55)
+        lower_y2 = int(y1 + box_h * 0.85)
+        margin_x = int(box_w * 0.18)
+        lx1 = max(0, x1 + margin_x)
+        lx2 = min(frame.shape[1], x2 - margin_x)
+
+        lower_rgb = upper_rgb
+        if lower_y2 > lower_y1 and lx2 > lx1:
+            lower_crop = frame[lower_y1:lower_y2, lx1:lx2]
+            dom_lower = self.get_dominant_jersey_color(lower_crop)
+            if dom_lower is not None:
+                lower_rgb = dom_lower
+
+        return np.concatenate([upper_rgb, lower_rgb]).astype(np.float32)
