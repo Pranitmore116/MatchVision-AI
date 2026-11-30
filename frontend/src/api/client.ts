@@ -28,13 +28,17 @@ import mockDataBundle from './mockData.json';
 
 const STATIC_HOSTS = ['github.io', 'vercel.app', 'netlify.app', 'pages.dev'];
 const BACKEND_STORAGE_KEY = 'matchvision_backend_url';
+const AUTO_BACKEND_SESSION_KEY = 'matchvision_auto_backend';
 
 export function getConfiguredBackendUrl(): string {
   if (import.meta.env.VITE_API_BASE_URL) {
     return String(import.meta.env.VITE_API_BASE_URL).replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined') {
-    const saved = window.localStorage.getItem(BACKEND_STORAGE_KEY) || '';
+    const saved =
+      window.localStorage.getItem(BACKEND_STORAGE_KEY) ||
+      window.sessionStorage.getItem(AUTO_BACKEND_SESSION_KEY) ||
+      '';
     if (saved.trim()) {
       return saved.trim().replace(/\/+$/, '');
     }
@@ -49,7 +53,7 @@ export function isStaticHost(): boolean {
   return STATIC_HOSTS.some((suffix) => host.endsWith(suffix));
 }
 
-function resolveApiBaseUrl(): string {
+function resolveInitialBaseUrl(): string {
   const custom = getConfiguredBackendUrl();
   if (custom) {
     return custom.endsWith('/api') ? custom : `${custom}/api`;
@@ -58,12 +62,19 @@ function resolveApiBaseUrl(): string {
 }
 
 const api = axios.create({
-  baseURL: resolveApiBaseUrl(),
+  baseURL: resolveInitialBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
   timeout: 30000,
 });
+
+function resolveApiBaseUrl(): string {
+  if (api?.defaults?.baseURL) {
+    return String(api.defaults.baseURL).replace(/\/+$/, '');
+  }
+  return resolveInitialBaseUrl();
+}
 
 // Resolve realistic standalone match data when hosted statically or backend is offline
 function getFallbackData(url: string, params?: Record<string, any>, method?: string): any {
@@ -208,6 +219,7 @@ async function tryAutoConnectLocalEngine(): Promise<boolean> {
     if (res.status === 200) {
       api.defaults.baseURL = 'http://127.0.0.1:8000/api';
       api.defaults.adapter = defaultAdapter;
+      window.sessionStorage.setItem(AUTO_BACKEND_SESSION_KEY, 'http://127.0.0.1:8000');
       return true;
     }
   } catch {

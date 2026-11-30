@@ -36,6 +36,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video }) => {
           </div>
         ) : (
           <video
+            key={streamUrl}
             className="w-full h-full object-contain"
             controls
             preload="metadata"
