@@ -199,6 +199,23 @@ function getFallbackData(url: string, params?: Record<string, any>, method?: str
   return null;
 }
 
+const defaultAdapter = api.defaults.adapter;
+
+async function tryAutoConnectLocalEngine(): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  try {
+    const res = await axios.get('http://127.0.0.1:8000/api/health', { timeout: 1500 });
+    if (res.status === 200) {
+      api.defaults.baseURL = 'http://127.0.0.1:8000/api';
+      api.defaults.adapter = defaultAdapter;
+      return true;
+    }
+  } catch {
+    // Local Python engine not running
+  }
+  return false;
+}
+
 if (isStaticHost()) {
   api.defaults.adapter = async (config) => {
     const fallback = getFallbackData(config.url || '', config.params, config.method);
@@ -289,9 +306,12 @@ export const apiClient = {
     onProgress?: (percent: number) => void
   ): Promise<VideoUploadResponse> => {
     if (isStaticHost()) {
-      throw new Error(
-        'Live video upload & YOLOv8 processing require a connected Python CV backend. Run start_matchvision.bat locally (http://localhost:8000) or set your Backend URL in Settings.'
-      );
+      const connected = await tryAutoConnectLocalEngine();
+      if (!connected) {
+        throw new Error(
+          'Live video upload & YOLOv8 processing require your local Python CV backend running on port 8000. Run start_matchvision.bat (or open http://localhost:8000), then click Start Ingestion again.'
+        );
+      }
     }
     // 2.5MB chunk size guarantees safety under any tunnel / reverse proxy limits (Cloudflare, Bore, Nginx)
     const CHUNK_SIZE = 2.5 * 1024 * 1024;
