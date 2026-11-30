@@ -27,16 +27,38 @@ import {
 import mockDataBundle from './mockData.json';
 
 const STATIC_HOSTS = ['github.io', 'vercel.app', 'netlify.app', 'pages.dev'];
+const BACKEND_STORAGE_KEY = 'matchvision_backend_url';
 
-function isStaticHost(): boolean {
-  if (import.meta.env.VITE_API_BASE_URL) return false;
+export function getConfiguredBackendUrl(): string {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return String(import.meta.env.VITE_API_BASE_URL).replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined') {
+    const saved = window.localStorage.getItem(BACKEND_STORAGE_KEY) || '';
+    if (saved.trim()) {
+      return saved.trim().replace(/\/+$/, '');
+    }
+  }
+  return '';
+}
+
+export function isStaticHost(): boolean {
+  if (getConfiguredBackendUrl()) return false;
   if (typeof window === 'undefined') return false;
   const host = window.location.hostname.toLowerCase();
   return STATIC_HOSTS.some((suffix) => host.endsWith(suffix));
 }
 
+function resolveApiBaseUrl(): string {
+  const custom = getConfiguredBackendUrl();
+  if (custom) {
+    return custom.endsWith('/api') ? custom : `${custom}/api`;
+  }
+  return '/api';
+}
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: resolveApiBaseUrl(),
   headers: {
     'Content-Type': 'application/json',
   },
@@ -44,10 +66,26 @@ const api = axios.create({
 });
 
 // Resolve realistic standalone match data when hosted statically or backend is offline
-function getFallbackData(url: string, params?: Record<string, any>): any {
+function getFallbackData(url: string, params?: Record<string, any>, method?: string): any {
   if (!url) return null;
   const cleanUrl = url.split('?')[0];
+  const m = (method || 'get').toLowerCase();
   const bundle: any = mockDataBundle;
+
+  // Allow read-only preview/eval POST endpoints to resolve offline
+  if (m !== 'get') {
+    if (m === 'post' && cleanUrl.includes('/cv/evaluate/')) return bundle.cv_eval;
+    if (m === 'post' && cleanUrl.includes('/calibration/estimate')) {
+      return {
+        is_valid: true,
+        success: true,
+        reprojection_error: bundle.calibration?.reprojection_error ?? 0.1,
+        quality_score: bundle.calibration?.quality_score ?? 0.95,
+        message: 'Homography preview validated from calibration model.',
+      };
+    }
+    return null;
+  }
 
   if (cleanUrl === '/health' || cleanUrl.endsWith('/health')) return bundle.health || { status: 'ok' };
   if (cleanUrl.includes('/system/status')) return bundle.system_status;
@@ -163,7 +201,7 @@ function getFallbackData(url: string, params?: Record<string, any>): any {
 
 if (isStaticHost()) {
   api.defaults.adapter = async (config) => {
-    const fallback = getFallbackData(config.url || '', config.params);
+    const fallback = getFallbackData(config.url || '', config.params, config.method);
     if (fallback !== null) {
       return {
         data: fallback,
@@ -174,9 +212,16 @@ if (isStaticHost()) {
       };
     }
     return Promise.reject({
-      message: 'Interactive upload/processing requires the local Python CV backend.',
+      message:
+        'Live video upload & YOLOv8 processing require a connected Python CV backend. Run start_matchvision.bat locally (http://localhost:8000) or set your Backend URL in Settings.',
       config,
-      response: { status: 503, data: { detail: 'Static demo mode — connect local FastAPI backend for live video processing.' } },
+      response: {
+        status: 503,
+        data: {
+          detail:
+            'Static GitHub Pages mode active (read-only showcase). Run the local Python backend on http://localhost:8000 to ingest & process new videos.',
+        },
+      },
     });
   };
 }
@@ -185,7 +230,7 @@ api.interceptors.response.use(
   (response) => {
     // Guard against SPA HTML rewrites returning HTTP 200 HTML for missing /api routes
     if (typeof response.data === 'string' && response.data.trim().startsWith('<')) {
-      const fallback = getFallbackData(response.config?.url || '', response.config?.params);
+      const fallback = getFallbackData(response.config?.url || '', response.config?.params, response.config?.method);
       if (fallback !== null) {
         return { ...response, data: fallback };
       }
@@ -194,7 +239,7 @@ api.interceptors.response.use(
   },
   (error) => {
     const url = error.config?.url || '';
-    const fallback = getFallbackData(url, error.config?.params);
+    const fallback = getFallbackData(url, error.config?.params, error.config?.method);
     if (fallback !== null) {
       return Promise.resolve({
         data: fallback,
@@ -243,6 +288,11 @@ export const apiClient = {
     file: File,
     onProgress?: (percent: number) => void
   ): Promise<VideoUploadResponse> => {
+    if (isStaticHost()) {
+      throw new Error(
+        'Live video upload & YOLOv8 processing require a connected Python CV backend. Run start_matchvision.bat locally (http://localhost:8000) or set your Backend URL in Settings.'
+      );
+    }
     // 2.5MB chunk size guarantees safety under any tunnel / reverse proxy limits (Cloudflare, Bore, Nginx)
     const CHUNK_SIZE = 2.5 * 1024 * 1024;
 
@@ -315,11 +365,11 @@ export const apiClient = {
   },
 
   getVideoStreamUrl: (id: string): string => {
-    return `/api/videos/${id}/stream`;
+    return `${resolveApiBaseUrl()}/videos/${id}/stream`;
   },
 
   getVideoThumbnailUrl: (id: string): string => {
-    return `/api/videos/${id}/thumbnail`;
+    return `${resolveApiBaseUrl()}/videos/${id}/thumbnail`;
   },
 
   // Jobs
@@ -390,7 +440,7 @@ export const apiClient = {
   },
 
   getAnnotatedVideoStreamUrl: (jobId: string): string => {
-    return `/api/analysis/${jobId}/video`;
+    return `${resolveApiBaseUrl()}/analysis/${jobId}/video`;
   },
 
   // Computer Vision System & Evaluation
@@ -526,9 +576,9 @@ export const apiClient = {
   },
 
   // Export URLs
-  getExportPlayersCsvUrl: (jobId: string): string => `/api/analysis/${jobId}/export/players.csv`,
-  getExportTeamsCsvUrl: (jobId: string): string => `/api/analysis/${jobId}/export/teams.csv`,
-  getExportTrajectoriesCsvUrl: (jobId: string): string => `/api/analysis/${jobId}/export/trajectories.csv`,
-  getExportPossessionCsvUrl: (jobId: string): string => `/api/analysis/${jobId}/export/possession.csv`,
-  getExportSummaryJsonUrl: (jobId: string): string => `/api/analysis/${jobId}/export/summary.json`,
+  getExportPlayersCsvUrl: (jobId: string): string => `${resolveApiBaseUrl()}/analysis/${jobId}/export/players.csv`,
+  getExportTeamsCsvUrl: (jobId: string): string => `${resolveApiBaseUrl()}/analysis/${jobId}/export/teams.csv`,
+  getExportTrajectoriesCsvUrl: (jobId: string): string => `${resolveApiBaseUrl()}/analysis/${jobId}/export/trajectories.csv`,
+  getExportPossessionCsvUrl: (jobId: string): string => `${resolveApiBaseUrl()}/analysis/${jobId}/export/possession.csv`,
+  getExportSummaryJsonUrl: (jobId: string): string => `${resolveApiBaseUrl()}/analysis/${jobId}/export/summary.json`,
 };

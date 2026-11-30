@@ -1,9 +1,23 @@
-import React from 'react';
-import { Settings, HardDrive, Server, ShieldCheck, Database, Cpu, Terminal } from 'lucide-react';
+import React, { useState } from 'react';
+import { Settings, HardDrive, Server, ShieldCheck, Cpu, Link2 } from 'lucide-react';
 import { useSystemStatus } from '../hooks/useApi';
+import { getConfiguredBackendUrl, isStaticHost } from '../api/client';
 
 export const SettingsPage: React.FC = () => {
   const { data: systemStatus } = useSystemStatus();
+  const [backendUrl, setBackendUrl] = useState<string>(getConfiguredBackendUrl());
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const handleSaveBackend = () => {
+    const clean = backendUrl.trim().replace(/\/+$/, '');
+    if (clean) {
+      window.localStorage.setItem('matchvision_backend_url', clean);
+    } else {
+      window.localStorage.removeItem('matchvision_backend_url');
+    }
+    setSavedNotice('Saved. Reloading engine client...');
+    window.setTimeout(() => window.location.reload(), 400);
+  };
 
   return (
     <div className="space-y-6">
@@ -16,6 +30,37 @@ export const SettingsPage: React.FC = () => {
             Operational parameters, media storage directories, security boundaries, and runtime environments
           </p>
         </div>
+      </div>
+
+      <div className="bg-[#141824] border border-[#23293b] rounded-xl p-6 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+            <Link2 className="w-4 h-4 text-emerald-400" /> Live Backend Engine Connection
+          </h3>
+          <span className="text-[11px] font-mono text-slate-400">
+            {isStaticHost() ? 'Static Showcase Mode' : 'Live API Mode'}
+          </span>
+        </div>
+        <p className="text-xs text-slate-400">
+          Connect the GitHub Pages frontend to your running local Python CV backend (e.g.{' '}
+          <code className="text-emerald-400 font-mono">http://localhost:8000</code>) to enable new video ingestion and YOLOv8 processing, or leave empty for standalone demo mode.
+        </p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input
+            type="url"
+            value={backendUrl}
+            onChange={(e) => setBackendUrl(e.target.value)}
+            placeholder="http://localhost:8000"
+            className="flex-1 bg-[#0f1320] border border-[#283149] rounded-lg px-3 py-2 text-xs font-mono text-slate-100 focus:outline-none focus:border-emerald-500"
+          />
+          <button
+            onClick={handleSaveBackend}
+            className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-semibold text-xs cursor-pointer transition-colors"
+          >
+            Save & Reconnect
+          </button>
+        </div>
+        {savedNotice && <p className="text-xs text-emerald-400 font-mono">{savedNotice}</p>}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
