@@ -273,6 +273,7 @@ export const MatchAnalysis: React.FC = () => {
             <VideoUploader
               onUploadSuccess={(video) => {
                 setSelectedVideoId(video.id);
+                setSelectedJobIdState(null);
                 setSearchParams({ videoId: video.id });
                 setActiveTab('select');
               }}

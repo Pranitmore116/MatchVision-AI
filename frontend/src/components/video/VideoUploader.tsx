@@ -1,8 +1,9 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Upload, FileVideo, X, CheckCircle2, AlertCircle, Loader2, ServerCrash } from 'lucide-react';
 import { apiClient } from '../../api/client';
-import { useSystemStatus } from '../../hooks/useApi';
-import { Video } from '../../types';
+import { QUERY_KEYS, useSystemStatus } from '../../hooks/useApi';
+import { Video, VideoListResponse } from '../../types';
 import { useToast } from '../shared/Toast';
 
 interface VideoUploaderProps {
@@ -22,6 +23,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
   const [uploadedVideo, setUploadedVideo] = useState<Video | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const queryClient = useQueryClient();
   const toast = useToast();
   const { data: systemStatus } = useSystemStatus();
   const isBackendOnline = systemStatus?.backend_status === 'online';
@@ -71,8 +73,10 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
   };
 
   const onFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      handleFile(e.target.files[0]);
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (picked) {
+      handleFile(picked);
     }
   };
 
@@ -87,6 +91,25 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
       const response = await apiClient.uploadVideo(selectedFile, (progress) => {
         setUploadProgress(progress);
       });
+
+      // Immediately sync cached video queries so MatchAnalysis doesn't see stale [] and clear selection
+      queryClient.setQueryData(QUERY_KEYS.video(response.video.id), response.video);
+      queryClient.setQueriesData<VideoListResponse>({ queryKey: QUERY_KEYS.videos }, (old) => {
+        if (!old) {
+          return { videos: [response.video], total: 1, skip: 0, limit: 50 };
+        }
+        const filtered = old.videos.filter((v) => v.id !== response.video.id);
+        return {
+          ...old,
+          videos: [response.video, ...filtered],
+          total: filtered.length === old.videos.length ? (old.total ?? filtered.length) + 1 : old.total,
+        };
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videos }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.stats }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.jobs }),
+      ]);
 
       setUploadedVideo(response.video);
       toast.success(
