@@ -149,7 +149,7 @@ export const MatchAnalysis: React.FC = () => {
     }
   };
 
-  const currentVideoJobs = jobsData?.jobs.filter((j) => j.video_id === selectedVideoId) || [];
+  const currentVideoJobs = jobsData?.jobs?.filter((j) => j.video_id === selectedVideoId) || [];
 
   // Auto-select latest job for this video if none selected
   useEffect(() => {

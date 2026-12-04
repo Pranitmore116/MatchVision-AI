@@ -2,6 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>MatchVision AI</title>
     <script>
       (function () {
@@ -10,9 +11,9 @@
         var target = loc.pathname + loc.search + loc.hash;
         sessionStorage.setItem('spa_redirect', target);
         if (loc.pathname.indexOf(base) === 0) {
-          loc.replace(loc.origin + base);
+          loc.replace(loc.origin + base + '?t=' + Date.now());
         } else {
-          loc.replace(loc.origin + '/');
+          loc.replace(loc.origin + '/?t=' + Date.now());
         }
       })();
     </script>
