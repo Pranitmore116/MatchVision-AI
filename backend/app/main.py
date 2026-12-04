@@ -46,11 +46,36 @@ app.add_middleware(
 )
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    """Return structured JSON 500 inside CORS middleware so browsers show the real error."""
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal backend error: {type(exc).__name__}: {exc}"},
+    )
+
+
 @app.middleware("http")
 async def add_private_network_header(request: Request, call_next):
     """Allow HTTPS static hosts (e.g. GitHub Pages) to access local loopback engine in Chromium."""
-    response = await call_next(request)
-    if request.headers.get("access-control-request-private-network") == "true":
+    from fastapi.responses import JSONResponse
+
+    try:
+        response = await call_next(request)
+    except Exception as exc:
+        response = JSONResponse(
+            status_code=500,
+            content={"detail": f"Internal backend error: {type(exc).__name__}: {exc}"},
+        )
+        origin = request.headers.get("origin")
+        if origin and origin in settings.CORS_ORIGINS:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            response.headers["Vary"] = "Origin"
+
+    if request.headers.get("access-control-request-private-network", "").lower() == "true":
         response.headers["Access-Control-Allow-Private-Network"] = "true"
     return response
 

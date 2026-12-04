@@ -311,16 +311,13 @@ async function ensureLiveBackendForMutation(): Promise<void> {
   }
 }
 
-function normalizeMutationError(err: any): Error {
+async function normalizeMutationError(err: any): Promise<Error> {
   if (!err?.response && (err?.message === 'Network Error' || err?.code === 'ERR_NETWORK')) {
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.removeItem(AUTO_BACKEND_SESSION_KEY);
-      if (!window.localStorage.getItem(BACKEND_STORAGE_KEY) && !import.meta.env.VITE_API_BASE_URL) {
-        api.defaults.baseURL = '/api';
-        if (STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix))) {
-          api.defaults.adapter = staticAdapter;
-        }
-      }
+    const backendOnline = await tryAutoConnectLocalEngine();
+    if (backendOnline) {
+      return new Error(
+        'Local Python CV backend (port 8000) is running, but the request failed or was blocked by the browser/server. Restart start_matchvision.bat if you recently updated the code, then retry.'
+      );
     }
     return new Error(
       'Cannot connect to local Python CV backend (port 8000). Double-click start_matchvision.bat on your PC, then try again.'
@@ -443,7 +440,7 @@ export const apiClient = {
       }
       return finalResponse;
     } catch (err: any) {
-      throw normalizeMutationError(err);
+      throw await normalizeMutationError(err);
     }
   },
 
@@ -452,7 +449,7 @@ export const apiClient = {
     try {
       await api.delete(`/videos/${id}`);
     } catch (err: any) {
-      throw normalizeMutationError(err);
+      throw await normalizeMutationError(err);
     }
   },
 
@@ -462,7 +459,7 @@ export const apiClient = {
       const res = await api.delete('/videos');
       return res.data;
     } catch (err: any) {
-      throw normalizeMutationError(err);
+      throw await normalizeMutationError(err);
     }
   },
 
@@ -505,7 +502,7 @@ export const apiClient = {
       });
       return res.data;
     } catch (err: any) {
-      throw normalizeMutationError(err);
+      throw await normalizeMutationError(err);
     }
   },
 

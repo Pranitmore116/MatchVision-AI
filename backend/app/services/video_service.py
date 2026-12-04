@@ -248,9 +248,20 @@ class VideoService:
         return db.query(Video).filter(Video.id == video_id).first()
     
     @staticmethod
+    def _safe_remove_file(path: Path, label: str) -> None:
+        """Remove a file on disk if it exists, ignoring Windows file-lock errors cleanly."""
+        if not path.exists():
+            return
+        try:
+            os.remove(path)
+        except OSError as e:
+            logger.warning(f"Failed to delete {label} {path}: {e}")
+
+    @staticmethod
     def delete_video(db: Session, video_id: str) -> bool:
-        """Delete a video and all associated jobs, thumbnails, and processed CV artifacts."""
+        """Delete a video and all associated jobs, calibrations, thumbnails, and processed artifacts."""
         from app.models.analysis_job import AnalysisJob
+        from app.models.pitch_calibration import PitchCalibration
         from app.services.processing_service import processing_pipeline
 
         video = db.query(Video).filter(Video.id == video_id).first()
@@ -261,39 +272,23 @@ class VideoService:
         jobs = db.query(AnalysisJob).filter(AnalysisJob.video_id == video_id).all()
         for job in jobs:
             processing_pipeline._results_cache.pop(job.id, None)
-            if job.output_video_path:
-                out_vid = settings.processed_path / job.output_video_path
-                if out_vid.exists():
-                    try:
-                        os.remove(out_vid)
-                    except Exception as e:
-                        logger.error(f"Failed to delete processed video {out_vid}: {e}")
-            if job.results_json_path:
-                out_json = settings.processed_path / job.results_json_path
-                if out_json.exists():
-                    try:
-                        os.remove(out_json)
-                    except Exception as e:
-                        logger.error(f"Failed to delete results JSON {out_json}: {e}")
+            if settings.processed_path.exists():
+                for artifact in settings.processed_path.glob(f"{job.id}*"):
+                    if artifact.is_file():
+                        VideoService._safe_remove_file(artifact, "processed artifact")
 
-        # Delete original video file
-        video_path = settings.videos_path / video.stored_filename
-        if video_path.exists():
-            try:
-                os.remove(video_path)
-            except Exception as e:
-                logger.error(f"Failed to delete video file {video_path}: {e}")
-
-        # Delete thumbnail
+        # Delete original video file and thumbnail
+        VideoService._safe_remove_file(settings.videos_path / video.stored_filename, "video file")
         if video.thumbnail_path:
-            thumb_path = settings.thumbnails_path / video.thumbnail_path
-            if thumb_path.exists():
-                try:
-                    os.remove(thumb_path)
-                except Exception as e:
-                    logger.error(f"Failed to delete thumbnail {thumb_path}: {e}")
+            VideoService._safe_remove_file(settings.thumbnails_path / video.thumbnail_path, "thumbnail")
 
-        # Delete from database (cascades to jobs & calibrations)
+        # Explicitly clear dependent rows first so SQLite foreign-key cascades never trip
+        db.query(PitchCalibration).filter(PitchCalibration.video_id == video_id).delete(
+            synchronize_session=False
+        )
+        db.query(AnalysisJob).filter(AnalysisJob.video_id == video_id).delete(
+            synchronize_session=False
+        )
         db.delete(video)
         db.commit()
         return True
