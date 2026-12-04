@@ -20,6 +20,7 @@ import {
   Eye,
   Loader2,
   Shield,
+  Trash2,
 } from 'lucide-react';
 import { VideoUploader } from '../components/video/VideoUploader';
 import { VideoPreview } from '../components/video/VideoPreview';
@@ -30,6 +31,8 @@ import { useToast } from '../components/shared/Toast';
 import {
   useVideos,
   useVideo,
+  useDeleteVideo,
+  useDeleteAllVideos,
   useJobs,
   useCreateJob,
   useCancelJob,
@@ -66,6 +69,9 @@ export const MatchAnalysis: React.FC = () => {
   const { data: jobsData, refetch: refetchJobs } = useJobs();
   const createJobMutation = useCreateJob();
   const cancelJobMutation = useCancelJob();
+  const deleteVideoMutation = useDeleteVideo();
+  const deleteAllVideosMutation = useDeleteAllVideos();
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   // Analysis Configuration State - Default to Fast Mode (2x cadence) for rapid tactical turnaround
   const [config, setConfig] = useState<AnalysisConfig>({
@@ -84,15 +90,64 @@ export const MatchAnalysis: React.FC = () => {
     }
   }, [initialVideoId]);
 
-  // If videos loaded and none selected, auto-select first video if available
+  // Sync selected video with available videos; auto-clear stale IDs when workspace is clean/deleted
   useEffect(() => {
-    if (!selectedVideoId && videosData?.videos && videosData.videos.length > 0) {
-      const vid = activeVideoId && videosData.videos.some((v) => v.id === activeVideoId)
+    if (!videosData) return;
+    const list = videosData.videos || [];
+    if (list.length === 0) {
+      if (selectedVideoId) {
+        setSelectedVideoIdState('');
+        setActiveVideoId(null);
+        setSelectedJobIdState(null);
+        setActiveJobId(null);
+        setSearchParams({});
+      }
+      return;
+    }
+    if (selectedVideoId && !list.some((v) => v.id === selectedVideoId)) {
+      const nextId = list[0].id;
+      setSelectedVideoId(nextId);
+      setSelectedJobIdState(null);
+      setSearchParams({ videoId: nextId });
+    } else if (!selectedVideoId) {
+      const vid = activeVideoId && list.some((v) => v.id === activeVideoId)
         ? activeVideoId
-        : videosData.videos[0].id;
+        : list[0].id;
       setSelectedVideoId(vid);
     }
   }, [videosData, selectedVideoId, activeVideoId]);
+
+  const handleDeleteVideo = async (videoId: string, filename?: string) => {
+    try {
+      await deleteVideoMutation.mutateAsync(videoId);
+      if (selectedVideoId === videoId) {
+        setSelectedVideoIdState('');
+        setActiveVideoId(null);
+        setSelectedJobIdState(null);
+        setActiveJobId(null);
+        setSearchParams({});
+      }
+      toast.success('Video Deleted', `${filename || videoId.slice(0, 8)} and its analysis artifacts were deleted.`);
+    } catch (err: any) {
+      toast.error('Delete Failed', err.message || 'Could not delete video.');
+    }
+  };
+
+  const handleClearAllVideos = async () => {
+    try {
+      const res = await deleteAllVideosMutation.mutateAsync();
+      setConfirmClearAll(false);
+      setSelectedVideoIdState('');
+      setActiveVideoId(null);
+      setSelectedJobIdState(null);
+      setActiveJobId(null);
+      setSearchParams({});
+      setActiveTab('upload');
+      toast.success('Workspace Cleared', res?.message || 'All old videos and analysis data removed.');
+    } catch (err: any) {
+      toast.error('Clear Failed', err.message || 'Could not clear videos.');
+    }
+  };
 
   const currentVideoJobs = jobsData?.jobs.filter((j) => j.video_id === selectedVideoId) || [];
 
@@ -160,7 +215,7 @@ export const MatchAnalysis: React.FC = () => {
         </div>
 
         {/* Video selector toggle */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setActiveTab('upload')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${activeTab === 'upload'
@@ -179,6 +234,34 @@ export const MatchAnalysis: React.FC = () => {
           >
             Select Existing ({videosData?.total || 0})
           </button>
+          {(videosData?.total || 0) > 0 && (
+            confirmClearAll ? (
+              <div className="flex items-center gap-1.5 ml-1">
+                <button
+                  onClick={handleClearAllVideos}
+                  disabled={deleteAllVideosMutation.isPending}
+                  className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {deleteAllVideosMutation.isPending ? 'Clearing...' : 'Confirm Clear All'}
+                </button>
+                <button
+                  onClick={() => setConfirmClearAll(false)}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#181d2c] text-slate-300 text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setConfirmClearAll(true)}
+                className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Delete all uploaded videos and previous analysis jobs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Clear Old Videos
+              </button>
+            )
+          )}
         </div>
       </div>
 
@@ -195,30 +278,69 @@ export const MatchAnalysis: React.FC = () => {
               }}
             />
           ) : (
-            <div className="bg-[#141824] border border-[#23293b] rounded-xl p-4">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                Active Match Footage
-              </label>
-              <select
-                value={selectedVideoId}
-                onChange={(e) => {
-                  setSelectedVideoId(e.target.value);
-                  setSearchParams({ videoId: e.target.value });
-                }}
-                className="w-full bg-[#1b2133] border border-[#2a344d] rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500"
-              >
-                {videosData?.videos.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.original_filename} ({v.width}x{v.height} • {(v.file_size / (1024 * 1024)).toFixed(1)}MB)
-                  </option>
-                ))}
-              </select>
+            <div className="bg-[#141824] border border-[#23293b] rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Uploaded Match Footage ({videosData?.videos?.length || 0})
+                </label>
+              </div>
+              {!videosData?.videos?.length ? (
+                <p className="text-xs text-slate-400 py-3">
+                  No uploaded videos yet. Switch to Upload New Video to ingest match footage.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {videosData.videos.map((v) => {
+                    const isSelected = v.id === selectedVideoId;
+                    return (
+                      <div
+                        key={v.id}
+                        className={`flex items-center justify-between gap-3 p-2.5 rounded-lg border transition-colors ${
+                          isSelected
+                            ? 'bg-emerald-500/10 border-emerald-500/40'
+                            : 'bg-[#1b2133] border-[#2a344d] hover:border-slate-500'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedVideoId(v.id);
+                            setSelectedJobIdState(null);
+                            setSearchParams({ videoId: v.id });
+                          }}
+                          className="flex-1 text-left min-w-0 cursor-pointer"
+                        >
+                          <p className="text-xs font-semibold text-slate-100 truncate">
+                            {v.original_filename}
+                          </p>
+                          <p className="text-[10px] font-mono text-slate-400">
+                            {v.width}x{v.height} • {(v.file_size / (1024 * 1024)).toFixed(1)} MB • {v.id.slice(0, 8)}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteVideo(v.id, v.original_filename)}
+                          disabled={deleteVideoMutation.isPending}
+                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 cursor-pointer disabled:opacity-50 shrink-0"
+                          title={`Delete ${v.original_filename}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
 
           {currentVideo && (
             <>
-              <VideoPreview video={currentVideo} />
+              <VideoPreview
+                video={currentVideo}
+                onDelete={() => handleDeleteVideo(currentVideo.id, currentVideo.original_filename)}
+                isDeleting={deleteVideoMutation.isPending}
+              />
               <VideoMetadataCard video={currentVideo} />
             </>
           )}

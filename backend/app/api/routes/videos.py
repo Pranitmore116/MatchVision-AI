@@ -101,6 +101,13 @@ async def upload_video_chunk(
         raise HTTPException(status_code=500, detail=f"Internal error during chunk upload: {str(e)}")
 
 
+@router.delete("")
+def delete_all_videos(db: Session = Depends(get_db)):
+    """Delete all videos, jobs, and processed artifacts for a completely clean workspace."""
+    count = video_service.delete_all_videos(db)
+    return {"deleted_count": count, "message": f"Removed {count} video(s) and associated data."}
+
+
 @router.delete("/{video_id}", status_code=204)
 def delete_video(video_id: str, db: Session = Depends(get_db)):
     """Delete a video and its associated files."""

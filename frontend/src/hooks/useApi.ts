@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../api/client';
 import { AnalysisConfig } from '../types';
@@ -38,11 +39,26 @@ export function useDashboardStats() {
 }
 
 export function useSystemStatus() {
-  return useQuery({
+  const queryClient = useQueryClient();
+  const prevOnline = useRef<boolean | null>(null);
+  const query = useQuery({
     queryKey: QUERY_KEYS.systemStatus,
     queryFn: apiClient.getSystemStatus,
-    refetchInterval: 15000,
+    refetchInterval: 10000,
   });
+
+  useEffect(() => {
+    if (!query.data) return;
+    const isOnline = query.data.backend_status === 'online';
+    if (prevOnline.current === false && isOnline) {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videos });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.jobs });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.stats });
+    }
+    prevOnline.current = isOnline;
+  }, [query.data, queryClient]);
+
+  return query;
 }
 
 export function useVideos(skip = 0, limit = 50) {
@@ -68,6 +84,24 @@ export function useDeleteVideo() {
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videos });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.stats });
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.jobs });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.systemStatus });
+      queryClient.invalidateQueries({ queryKey: ['analysis'] });
+      queryClient.invalidateQueries({ queryKey: ['tactical'] });
+    },
+  });
+}
+
+export function useDeleteAllVideos() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiClient.deleteAllVideos(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videos });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.stats });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.jobs });
+      queryClient.invalidateQueries({ queryKey: QUERY_KEYS.systemStatus });
+      queryClient.invalidateQueries({ queryKey: ['analysis'] });
+      queryClient.invalidateQueries({ queryKey: ['tactical'] });
     },
   });
 }

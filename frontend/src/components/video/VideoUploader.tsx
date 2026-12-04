@@ -1,6 +1,7 @@
 import React, { useState, useRef, DragEvent, ChangeEvent } from 'react';
-import { Upload, FileVideo, X, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { Upload, FileVideo, X, CheckCircle2, AlertCircle, Loader2, ServerCrash } from 'lucide-react';
 import { apiClient } from '../../api/client';
+import { useSystemStatus } from '../../hooks/useApi';
 import { Video } from '../../types';
 import { useToast } from '../shared/Toast';
 
@@ -22,6 +23,8 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const toast = useToast();
+  const { data: systemStatus } = useSystemStatus();
+  const isBackendOnline = systemStatus?.backend_status === 'online';
 
   const validateFile = (file: File): string | null => {
     const ext = '.' + file.name.split('.').pop()?.toLowerCase();
@@ -125,6 +128,16 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
           </p>
         </div>
       </div>
+
+      {systemStatus && !isBackendOnline && (
+        <div className="mb-4 p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/10 flex items-start gap-3">
+          <ServerCrash className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+          <div className="text-xs text-amber-200 leading-relaxed">
+            <span className="font-semibold">Local Python CV Backend Offline (port 8000):</span>{' '}
+            Run <code className="font-mono text-amber-300 bg-black/30 px-1.5 py-0.5 rounded">start_matchvision.bat</code> on your PC so uploads and YOLOv8 analysis connect automatically.
+          </div>
+        </div>
+      )}
 
       <input
         ref={fileInputRef}

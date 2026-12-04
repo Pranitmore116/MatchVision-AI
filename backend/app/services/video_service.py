@@ -249,19 +249,41 @@ class VideoService:
     
     @staticmethod
     def delete_video(db: Session, video_id: str) -> bool:
-        """Delete a video and its associated files."""
+        """Delete a video and all associated jobs, thumbnails, and processed CV artifacts."""
+        from app.models.analysis_job import AnalysisJob
+        from app.services.processing_service import processing_pipeline
+
         video = db.query(Video).filter(Video.id == video_id).first()
         if not video:
             return False
-        
-        # Delete video file
+
+        # Delete processed outputs & cached telemetry for every job tied to this video
+        jobs = db.query(AnalysisJob).filter(AnalysisJob.video_id == video_id).all()
+        for job in jobs:
+            processing_pipeline._results_cache.pop(job.id, None)
+            if job.output_video_path:
+                out_vid = settings.processed_path / job.output_video_path
+                if out_vid.exists():
+                    try:
+                        os.remove(out_vid)
+                    except Exception as e:
+                        logger.error(f"Failed to delete processed video {out_vid}: {e}")
+            if job.results_json_path:
+                out_json = settings.processed_path / job.results_json_path
+                if out_json.exists():
+                    try:
+                        os.remove(out_json)
+                    except Exception as e:
+                        logger.error(f"Failed to delete results JSON {out_json}: {e}")
+
+        # Delete original video file
         video_path = settings.videos_path / video.stored_filename
         if video_path.exists():
             try:
                 os.remove(video_path)
             except Exception as e:
                 logger.error(f"Failed to delete video file {video_path}: {e}")
-        
+
         # Delete thumbnail
         if video.thumbnail_path:
             thumb_path = settings.thumbnails_path / video.thumbnail_path
@@ -270,11 +292,21 @@ class VideoService:
                     os.remove(thumb_path)
                 except Exception as e:
                     logger.error(f"Failed to delete thumbnail {thumb_path}: {e}")
-        
-        # Delete from database (cascades to jobs)
+
+        # Delete from database (cascades to jobs & calibrations)
         db.delete(video)
         db.commit()
         return True
+
+    @staticmethod
+    def delete_all_videos(db: Session) -> int:
+        """Delete all videos and associated processed artifacts to restore a clean workspace."""
+        videos = db.query(Video).all()
+        deleted = 0
+        for v in videos:
+            if VideoService.delete_video(db, v.id):
+                deleted += 1
+        return deleted
     
     @staticmethod
     def _validate_video(filepath: Path) -> bool:

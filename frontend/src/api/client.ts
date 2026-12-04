@@ -156,11 +156,12 @@ function getFallbackData(url: string, params?: Record<string, any>, method?: str
       }
       return closest;
     }
-    return bundle.pitch;
+    return bundle.pitch ?? null;
   }
 
   const playerHeatmapMatch = cleanUrl.match(/\/players\/(\d+)\/heatmap/);
   if (playerHeatmapMatch) {
+    if (!bundle.heatmaps?.player) return null;
     return {
       ...(bundle.heatmaps?.player || {}),
       entity_id: Number(playerHeatmapMatch[1]),
@@ -180,33 +181,34 @@ function getFallbackData(url: string, params?: Record<string, any>, method?: str
     const playersMap = bundle.players?.players || {};
     return playersMap[pid] || Object.values(playersMap)[0] || null;
   }
-  if (cleanUrl.includes('/players')) return bundle.players;
+  if (cleanUrl.includes('/players')) return bundle.players ?? null;
 
   const teamHeatmapMatch = cleanUrl.match(/\/teams\/([^/]+)\/heatmap/);
   if (teamHeatmapMatch) {
     const tid = decodeURIComponent(teamHeatmapMatch[1]).toLowerCase();
-    return tid.includes('b') ? bundle.heatmaps?.team_b : bundle.heatmaps?.team_a;
+    return (tid.includes('b') ? bundle.heatmaps?.team_b : bundle.heatmaps?.team_a) ?? null;
   }
-  if (cleanUrl.includes('/teams')) return bundle.teams;
+  if (cleanUrl.includes('/teams')) return bundle.teams ?? null;
 
-  if (cleanUrl.includes('/formation')) return bundle.formation;
-  if (cleanUrl.includes('/possession')) return bundle.possession;
-  if (cleanUrl.includes('/insights')) return bundle.insights;
-  if (cleanUrl.includes('/ball/heatmap')) return bundle.heatmaps?.ball;
-  if (cleanUrl.includes('/ball/trajectory')) return bundle.ball_trajectory;
-  if (cleanUrl.includes('/ball')) return bundle.ball;
-  if (cleanUrl.includes('/tracks')) return bundle.tracks;
-  if (cleanUrl.includes('/detections')) return bundle.detections;
+  if (cleanUrl.includes('/formation')) return bundle.formation ?? null;
+  if (cleanUrl.includes('/possession')) return bundle.possession ?? null;
+  if (cleanUrl.includes('/insights')) return bundle.insights ?? null;
+  if (cleanUrl.includes('/ball/heatmap')) return bundle.heatmaps?.ball ?? null;
+  if (cleanUrl.includes('/ball/trajectory')) return bundle.ball_trajectory ?? null;
+  if (cleanUrl.includes('/ball')) return bundle.ball ?? null;
+  if (cleanUrl.includes('/tracks')) return bundle.tracks ?? null;
+  if (cleanUrl.includes('/detections')) return bundle.detections ?? null;
   if (cleanUrl.includes('/analytics/summary')) {
+    if (!bundle.players && !bundle.teams) return null;
     return {
-      players: bundle.players,
-      teams: bundle.teams,
-      formations: bundle.formation,
-      possession: bundle.possession,
-      insights: bundle.insights,
+      players: bundle.players ?? {},
+      teams: bundle.teams ?? {},
+      formations: bundle.formation ?? {},
+      possession: bundle.possession ?? {},
+      insights: bundle.insights ?? {},
     };
   }
-  if (cleanUrl.includes('/analysis/')) return bundle.summary;
+  if (cleanUrl.includes('/analysis/')) return bundle.summary ?? null;
   return null;
 }
 
@@ -303,10 +305,29 @@ async function ensureLiveBackendForMutation(): Promise<void> {
     const connected = await tryAutoConnectLocalEngine();
     if (!connected) {
       throw new Error(
-        'Local Python CV backend (port 8000) is not running. Double-click start_matchvision.bat on your PC, then retry.'
+        'Local Python CV backend (port 8000) is offline. Run start_matchvision.bat on your PC, then retry.'
       );
     }
   }
+}
+
+function normalizeMutationError(err: any): Error {
+  if (!err?.response && (err?.message === 'Network Error' || err?.code === 'ERR_NETWORK')) {
+    if (typeof window !== 'undefined') {
+      window.sessionStorage.removeItem(AUTO_BACKEND_SESSION_KEY);
+      if (!window.localStorage.getItem(BACKEND_STORAGE_KEY) && !import.meta.env.VITE_API_BASE_URL) {
+        api.defaults.baseURL = '/api';
+        if (STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix))) {
+          api.defaults.adapter = staticAdapter;
+        }
+      }
+    }
+    return new Error(
+      'Cannot connect to local Python CV backend (port 8000). Double-click start_matchvision.bat on your PC, then try again.'
+    );
+  }
+  const detail = err?.response?.data?.detail;
+  return new Error(detail || err?.message || 'Request failed.');
 }
 
 export const apiClient = {
@@ -323,6 +344,16 @@ export const apiClient = {
   },
 
   getSystemStatus: async (): Promise<SystemStatus> => {
+    const hostIsStatic =
+      typeof window !== 'undefined' &&
+      STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix));
+    const hasExplicitCustomBackend =
+      Boolean(import.meta.env.VITE_API_BASE_URL) ||
+      (typeof window !== 'undefined' && Boolean(window.localStorage.getItem(BACKEND_STORAGE_KEY)));
+
+    if (hostIsStatic && !hasExplicitCustomBackend) {
+      await tryAutoConnectLocalEngine();
+    }
     const res = await api.get<SystemStatus>('/system/status');
     return res.data;
   },
@@ -345,75 +376,94 @@ export const apiClient = {
     onProgress?: (percent: number) => void
   ): Promise<VideoUploadResponse> => {
     await ensureLiveBackendForMutation();
-    // 2.5MB chunk size guarantees safety under any tunnel / reverse proxy limits (Cloudflare, Bore, Nginx)
-    const CHUNK_SIZE = 2.5 * 1024 * 1024;
+    try {
+      // 2.5MB chunk size guarantees safety under any tunnel / reverse proxy limits (Cloudflare, Bore, Nginx)
+      const CHUNK_SIZE = 2.5 * 1024 * 1024;
 
-    // For very small files (<= 2.5MB), direct single upload
-    if (file.size <= CHUNK_SIZE) {
-      const formData = new FormData();
-      formData.append('file', file);
+      // For very small files (<= 2.5MB), direct single upload
+      if (file.size <= CHUNK_SIZE) {
+        const formData = new FormData();
+        formData.append('file', file);
 
-      const res = await api.post<VideoUploadResponse>('/videos/upload', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-        onUploadProgress: (progressEvent: AxiosProgressEvent) => {
-          if (progressEvent.total && onProgress) {
-            const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-            onProgress(percent);
-          }
-        },
-        timeout: 300000,
-      });
-      return res.data;
-    }
+        const res = await api.post<VideoUploadResponse>('/videos/upload', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+          onUploadProgress: (progressEvent: AxiosProgressEvent) => {
+            if (progressEvent.total && onProgress) {
+              const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+              onProgress(percent);
+            }
+          },
+          timeout: 300000,
+        });
+        return res.data;
+      }
 
-    // For larger files (> 2.5MB), chunked multipart streaming to bypass proxy 413 limits
-    const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
-    const uploadId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
-    let finalResponse: VideoUploadResponse | null = null;
+      // For larger files (> 2.5MB), chunked multipart streaming to bypass proxy 413 limits
+      const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
+      const uploadId = `${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      let finalResponse: VideoUploadResponse | null = null;
 
-    for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
-      const start = chunkIndex * CHUNK_SIZE;
-      const end = Math.min(start + CHUNK_SIZE, file.size);
-      const chunkBlob = file.slice(start, end);
+      for (let chunkIndex = 0; chunkIndex < totalChunks; chunkIndex++) {
+        const start = chunkIndex * CHUNK_SIZE;
+        const end = Math.min(start + CHUNK_SIZE, file.size);
+        const chunkBlob = file.slice(start, end);
 
-      const formData = new FormData();
-      formData.append('upload_id', uploadId);
-      formData.append('chunk_index', chunkIndex.toString());
-      formData.append('total_chunks', totalChunks.toString());
-      formData.append('original_filename', file.name);
-      formData.append('chunk', chunkBlob, file.name);
+        const formData = new FormData();
+        formData.append('upload_id', uploadId);
+        formData.append('chunk_index', chunkIndex.toString());
+        formData.append('total_chunks', totalChunks.toString());
+        formData.append('original_filename', file.name);
+        formData.append('chunk', chunkBlob, file.name);
 
-      const res = await api.post('/videos/upload-chunk', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-        timeout: 120000,
-      });
+        const res = await api.post('/videos/upload-chunk', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+          timeout: 120000,
+        });
 
-      const percent = Math.round(((chunkIndex + 1) / totalChunks) * 100);
+        const percent = Math.round(((chunkIndex + 1) / totalChunks) * 100);
+        if (onProgress) {
+          onProgress(Math.min(99, percent));
+        }
+
+        if (res.data.status === 'complete' || res.data.video) {
+          finalResponse = res.data as VideoUploadResponse;
+        }
+      }
+
       if (onProgress) {
-        onProgress(Math.min(99, percent));
+        onProgress(100);
       }
 
-      if (res.data.status === 'complete' || res.data.video) {
-        finalResponse = res.data as VideoUploadResponse;
+      if (!finalResponse) {
+        throw new Error('Video chunks uploaded but server did not complete registration.');
       }
+      return finalResponse;
+    } catch (err: any) {
+      throw normalizeMutationError(err);
     }
-
-    if (onProgress) {
-      onProgress(100);
-    }
-
-    if (!finalResponse) {
-      throw new Error('Video chunks uploaded but server did not complete registration.');
-    }
-    return finalResponse;
   },
 
   deleteVideo: async (id: string): Promise<void> => {
-    await api.delete(`/videos/${id}`);
+    await ensureLiveBackendForMutation();
+    try {
+      await api.delete(`/videos/${id}`);
+    } catch (err: any) {
+      throw normalizeMutationError(err);
+    }
+  },
+
+  deleteAllVideos: async (): Promise<{ deleted_count: number; message: string }> => {
+    await ensureLiveBackendForMutation();
+    try {
+      const res = await api.delete('/videos');
+      return res.data;
+    } catch (err: any) {
+      throw normalizeMutationError(err);
+    }
   },
 
   getVideoStreamUrl: (id: string): string => {
@@ -442,17 +492,21 @@ export const apiClient = {
     config?: Partial<AnalysisConfig>
   ): Promise<AnalysisJob> => {
     await ensureLiveBackendForMutation();
-    const res = await api.post<AnalysisJob>(`/videos/${videoId}/analyze`, {
-      config: config
-        ? {
-            detection_confidence: config.detection_confidence ?? 0.5,
-            frame_sample_rate: config.frame_sample_rate ?? 1,
-            processing_mode: config.processing_mode ?? 'standard',
-            max_frames: config.max_frames ?? undefined,
-          }
-        : undefined,
-    });
-    return res.data;
+    try {
+      const res = await api.post<AnalysisJob>(`/videos/${videoId}/analyze`, {
+        config: config
+          ? {
+              detection_confidence: config.detection_confidence ?? 0.5,
+              frame_sample_rate: config.frame_sample_rate ?? 1,
+              processing_mode: config.processing_mode ?? 'standard',
+              max_frames: config.max_frames ?? undefined,
+            }
+          : undefined,
+      });
+      return res.data;
+    } catch (err: any) {
+      throw normalizeMutationError(err);
+    }
   },
 
   cancelJob: async (id: string): Promise<AnalysisJob> => {
