@@ -94,8 +94,8 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
 
       // Immediately sync cached video queries so MatchAnalysis doesn't see stale [] and clear selection
       queryClient.setQueryData(QUERY_KEYS.video(response.video.id), response.video);
-      queryClient.setQueriesData<VideoListResponse>({ queryKey: QUERY_KEYS.videos }, (old) => {
-        if (!old) {
+      queryClient.setQueryData<VideoListResponse>([...QUERY_KEYS.videos, 0, 50], (old) => {
+        if (!old || !Array.isArray(old.videos)) {
           return { videos: [response.video], total: 1, skip: 0, limit: 50 };
         }
         const filtered = old.videos.filter((v) => v.id !== response.video.id);
