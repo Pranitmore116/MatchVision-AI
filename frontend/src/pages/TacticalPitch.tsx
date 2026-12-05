@@ -293,9 +293,9 @@ export const TacticalPitch: React.FC = () => {
       {/* Workspace Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <Map className="w-5 h-5 text-emerald-400" /> Interactive 2D Tactical Pitch
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <Map className="w-5 h-5 text-emerald-400 shrink-0" /> Interactive 2D Tactical Pitch
             </h1>
             <span
               className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
@@ -313,7 +313,7 @@ export const TacticalPitch: React.FC = () => {
         </div>
 
         {/* Job selector & Calibration Button */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <select
             value={selectedJobId}
             onChange={(e) => {
@@ -322,7 +322,7 @@ export const TacticalPitch: React.FC = () => {
               setSearchParams({ jobId: e.target.value });
             }}
             disabled={completedJobs.length === 0}
-            className="bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="w-full sm:w-auto min-w-0 bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-2 sm:py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {completedJobs.length === 0 ? (
               <option value="">No completed jobs available</option>
@@ -337,7 +337,7 @@ export const TacticalPitch: React.FC = () => {
 
           <button
             onClick={() => setIsCalibModalOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273a] border border-[#28324a] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273a] border border-[#28324a] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Compass className="w-3.5 h-3.5 text-emerald-400" />
             Calibrate Pitch
@@ -829,7 +829,7 @@ export const TacticalPitch: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="border border-[#22293b] rounded-xl overflow-hidden bg-[#0e111a]">
+                  <div className="border border-[#22293b] rounded-xl overflow-x-auto bg-[#0e111a]">
                     <table className="w-full text-xs text-left">
                       <thead className="bg-[#141824] text-[10px] text-slate-400 uppercase font-mono border-b border-[#22293b]">
                         <tr>

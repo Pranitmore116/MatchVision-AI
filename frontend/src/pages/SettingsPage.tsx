@@ -144,9 +144,9 @@ export const SettingsPage: React.FC = () => {
               <span className="text-slate-400">OpenCV Stream Header Probe</span>
               <span className="text-emerald-400 font-medium">Active (cv2.VideoCapture)</span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-slate-400">CORS White-listing</span>
-              <span className="font-mono text-slate-300">localhost:5173, localhost:3000</span>
+            <div className="flex justify-between py-2 gap-2">
+              <span className="text-slate-400">CORS Policy</span>
+              <span className="font-mono text-slate-300 text-right">* (All Public Origins Allowed)</span>
             </div>
           </div>
         </div>

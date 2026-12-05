@@ -36,11 +36,11 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# CORS middleware
+# CORS middleware (allow_credentials must be False when allow_origins=["*"])
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
-    allow_credentials=True,
+    allow_credentials="*" not in settings.CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -70,7 +70,9 @@ async def add_private_network_header(request: Request, call_next):
             content={"detail": f"Internal backend error: {type(exc).__name__}: {exc}"},
         )
         origin = request.headers.get("origin")
-        if origin and origin in settings.CORS_ORIGINS:
+        if "*" in settings.CORS_ORIGINS:
+            response.headers["Access-Control-Allow-Origin"] = "*"
+        elif origin and origin in settings.CORS_ORIGINS:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Credentials"] = "true"
             response.headers["Vary"] = "Origin"

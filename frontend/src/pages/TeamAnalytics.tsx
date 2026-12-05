@@ -68,9 +68,9 @@ export const TeamAnalytics: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <Users className="w-5 h-5 text-emerald-400" /> Team Analytics & Tactical Intelligence
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <Users className="w-5 h-5 text-emerald-400 shrink-0" /> Team Analytics & Tactical Intelligence
             </h1>
             <span
               className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
@@ -88,7 +88,7 @@ export const TeamAnalytics: React.FC = () => {
         </div>
 
         {/* Job selector & Export */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <select
             value={selectedJobId}
             onChange={(e) => {
@@ -97,7 +97,7 @@ export const TeamAnalytics: React.FC = () => {
               setSearchParams({ jobId: e.target.value });
             }}
             disabled={completedJobs.length === 0}
-            className="bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="w-full sm:w-auto min-w-0 bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-2 sm:py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {completedJobs.length === 0 ? (
               <option value="">No completed jobs available</option>
@@ -114,7 +114,7 @@ export const TeamAnalytics: React.FC = () => {
             <a
               href={apiClient.getExportTeamsCsvUrl(selectedJobId)}
               download={`teams_${selectedJobId.slice(0, 8)}.csv`}
-              className="px-3 py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273a] border border-[#28324a] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="w-full sm:w-auto justify-center px-3 py-2 sm:py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273a] border border-[#28324a] text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-emerald-400" />
               Export CSV
@@ -384,7 +384,7 @@ export const TeamAnalytics: React.FC = () => {
                     />
                   </div>
 
-                  <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs">
                     <div className="p-2 rounded-lg bg-[#161a27]">
                       <span className="text-[10px] text-cyan-400 font-semibold">Team A</span>
                       <p className="font-mono font-bold text-white">{possessionData.percentages.team_a}%</p>

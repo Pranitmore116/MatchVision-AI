@@ -50,9 +50,9 @@ export const CVEvaluation: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <BarChart3 className="w-5 h-5 text-emerald-400" /> Computer Vision Evaluation & Benchmarks
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <BarChart3 className="w-5 h-5 text-emerald-400 shrink-0" /> Computer Vision Evaluation & Benchmarks
             </h1>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               Rigorous CV Metrics

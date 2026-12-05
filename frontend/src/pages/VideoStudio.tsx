@@ -137,9 +137,9 @@ export const VideoStudio: React.FC = () => {
       {/* Studio Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <Film className="w-5 h-5 text-emerald-400" /> Video Studio & Annotation Engine
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <Film className="w-5 h-5 text-emerald-400 shrink-0" /> Video Studio & Annotation Engine
             </h1>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               Active CV Pipeline
@@ -151,7 +151,7 @@ export const VideoStudio: React.FC = () => {
         </div>
 
         {/* Job Selection Dropdown */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
             Analysis Job:
           </label>
@@ -159,7 +159,7 @@ export const VideoStudio: React.FC = () => {
             value={selectedJobId}
             onChange={(e) => handleSelectJob(e.target.value)}
             disabled={completedJobs.length === 0}
-            className="bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="w-full sm:w-auto min-w-0 bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-2 sm:py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {completedJobs.length === 0 ? (
               <option value="">No completed jobs available</option>
@@ -341,16 +341,16 @@ export const VideoStudio: React.FC = () => {
                         ? `Job ${selectedJobId.slice(0, 8)} encountered an error during analysis. You can inspect the error in Match Analysis or run a new Fast mode job.`
                         : `Job ${selectedJobId.slice(0, 8)} has not completed yet. You can view the raw footage in the meantime.`}
                     </p>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                       <button
                         onClick={() => setViewMode('raw')}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs cursor-pointer transition-all"
+                        className="px-3.5 py-2 sm:py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs cursor-pointer transition-all"
                       >
                         Switch to Raw Video Footage
                       </button>
                       <button
                         onClick={() => navigate('/analysis')}
-                        className="px-3.5 py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273b] border border-[#2b354d] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+                        className="px-3.5 py-2 sm:py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273b] border border-[#2b354d] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
                       >
                         Open Match Analysis
                       </button>
@@ -395,13 +395,13 @@ export const VideoStudio: React.FC = () => {
                   <p className="text-xs text-slate-400 max-w-md mb-4">
                     Annotated MP4 video files require the local Python CV engine running on your machine. All extracted frame detections, ByteTrack trajectories, and tactical telemetry remain fully interactive below.
                   </p>
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
                     <button
                       onClick={() => {
                         setVideoError(false);
                         setVideoLoading(true);
                       }}
-                      className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
+                      className="px-3.5 py-2 sm:py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
                       Retry Stream
@@ -409,7 +409,7 @@ export const VideoStudio: React.FC = () => {
                     <a
                       href={apiClient.getAnnotatedVideoStreamUrl(selectedJobId)}
                       download={`matchvision_${selectedJobId.slice(0, 8)}_annotated.mp4`}
-                      className="px-3.5 py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273b] border border-[#2b354d] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
+                      className="px-3.5 py-2 sm:py-1.5 rounded-lg bg-[#181d2c] hover:bg-[#20273b] border border-[#2b354d] text-xs font-medium text-slate-200 flex items-center gap-1.5 transition-colors"
                     >
                       <Download className="w-3.5 h-3.5 text-emerald-400" />
                       Direct Download MP4

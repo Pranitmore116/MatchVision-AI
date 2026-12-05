@@ -74,9 +74,9 @@ export const Reports: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536] print:hidden">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <FileText className="w-5 h-5 text-emerald-400" /> Tactical Match Dossier & Technical Report
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <FileText className="w-5 h-5 text-emerald-400 shrink-0" /> Tactical Match Dossier & Technical Report
             </h1>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
               Publication Dossier
@@ -88,7 +88,7 @@ export const Reports: React.FC = () => {
         </div>
 
         {/* Job selector & Print Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <select
             value={selectedJobId}
             onChange={(e) => {
@@ -97,7 +97,7 @@ export const Reports: React.FC = () => {
               setSearchParams({ jobId: e.target.value });
             }}
             disabled={completedJobs.length === 0}
-            className="bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="w-full sm:w-auto min-w-0 bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-2 sm:py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {completedJobs.length === 0 ? (
               <option value="">No completed jobs available</option>
@@ -112,7 +112,7 @@ export const Reports: React.FC = () => {
 
           <button
             onClick={handlePrint}
-            className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer transition-all"
+            className="w-full sm:w-auto justify-center px-3.5 py-2 sm:py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer transition-all"
           >
             <Printer className="w-3.5 h-3.5" />
             Print / Save PDF
@@ -362,7 +362,7 @@ export const Reports: React.FC = () => {
               <span>05.</span> Visual Ball Possession Summary
             </h3>
             <div className="p-4 rounded-xl bg-[#161a27] border border-[#22293b] text-xs space-y-2">
-              <div className="grid grid-cols-4 gap-2 text-center font-mono">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono">
                 <div>Team A: <strong className="text-cyan-400">{possessionData?.percentages?.team_a}%</strong></div>
                 <div>Team B: <strong className="text-rose-400">{possessionData?.percentages?.team_b}%</strong></div>
                 <div>Contested: <strong className="text-amber-400">{possessionData?.percentages?.contested}%</strong></div>

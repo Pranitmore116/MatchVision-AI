@@ -22,9 +22,22 @@
 }
 
 @layer base {
+  html,
+  body {
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     @apply bg-bg-primary text-text-primary antialiased;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  button,
+  a,
+  select,
+  input {
+    touch-action: manipulation;
   }
 
   * {

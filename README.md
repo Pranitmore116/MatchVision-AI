@@ -221,6 +221,33 @@ npm run build
 
 ---
 
+## ☁️ Public Cloud Deployment & Mobile Access
+
+MatchVision AI is configured for mobile phones (`< 640px`), tablets, and desktop browsers, and can be deployed publicly using:
+
+### Public URL Structure
+- **GitHub Pages (Frontend)**: `https://<username>.github.io/MatchVision-AI/analysis` (live: `https://pranitmore116.github.io/MatchVision-AI/analysis`)
+- **Vercel / Netlify (Frontend)**: `https://<project-name>.vercel.app/analysis` or `https://<site-name>.netlify.app/analysis`
+- **Full-Stack Docker / Render / Railway**: `https://<service-domain>/analysis` (serves both the React SPA and FastAPI REST endpoints under `/api/*` + `/api/health`)
+
+### Environment Variables
+1. **Frontend (`frontend/.env` or hosting dashboard)** — see [`frontend/.env.example`](frontend/.env.example):
+   - `VITE_API_URL`: Public HTTPS origin of your deployed FastAPI backend (e.g. `https://matchvision-api.onrender.com`). Leave unset in local dev to use the Vite `/api` proxy (`http://127.0.0.1:8000`).
+   - `VITE_BASE_PATH`: Set to `/MatchVision-AI/` for GitHub Pages project sites, or `/` for Vercel, Netlify, and Docker.
+2. **Backend CORS**: Configured in `backend/app/core/config.py` and `backend/app/main.py` with `CORS_ORIGINS = ["*"]` so requests from any public frontend domain succeed cleanly.
+
+### Deployment Options
+1. **Full-Stack via Docker / Docker Compose** *(recommended for 2+ GB RAM hosts running PyTorch + YOLOv8)*:
+   ```bash
+   docker compose up --build -d
+   ```
+   Opens on `http://localhost:8000/analysis` locally, or expose container port `7860` on Render (`render.yaml`), Railway, Fly.io, or a Linux VPS.
+2. **Static Frontend on GitHub Pages / Vercel / Netlify**:
+   - **GitHub Pages**: Push to `main` (`.github/workflows/deploy.yml`). Optionally set repository variable `VITE_API_URL` under **Settings → Secrets and variables → Actions → Variables**.
+   - **Vercel / Netlify**: Import this repository (`vercel.json` / `netlify.toml` auto-detected), add `VITE_API_URL` in Environment Variables, and deploy.
+
+---
+
 ## 📡 REST API Reference
 
 | Method | Endpoint | Description |

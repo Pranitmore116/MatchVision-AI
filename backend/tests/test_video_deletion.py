@@ -168,12 +168,12 @@ def test_delete_endpoint_and_unhandled_error_cors_headers(tmp_path: Path, monkey
         }
         res_ok = client.delete("/api/videos/vid-api-1", headers=headers)
         assert res_ok.status_code == 204
-        assert res_ok.headers.get("access-control-allow-origin") == "https://pranitmore116.github.io"
+        assert res_ok.headers.get("access-control-allow-origin") in ("*", "https://pranitmore116.github.io")
         assert res_ok.headers.get("access-control-allow-private-network") == "true"
 
         res_clear = client.delete("/api/videos", headers=headers)
         assert res_clear.status_code == 200
-        assert res_clear.headers.get("access-control-allow-origin") == "https://pranitmore116.github.io"
+        assert res_clear.headers.get("access-control-allow-origin") in ("*", "https://pranitmore116.github.io")
         assert res_clear.headers.get("access-control-allow-private-network") == "true"
 
         @staticmethod
@@ -184,7 +184,7 @@ def test_delete_endpoint_and_unhandled_error_cors_headers(tmp_path: Path, monkey
         res_err = client.delete("/api/videos/any-id", headers=headers)
         assert res_err.status_code == 500
         assert "RuntimeError: boom" in res_err.json()["detail"]
-        assert res_err.headers.get("access-control-allow-origin") == "https://pranitmore116.github.io"
+        assert res_err.headers.get("access-control-allow-origin") in ("*", "https://pranitmore116.github.io")
         assert res_err.headers.get("access-control-allow-private-network") == "true"
     finally:
         app.dependency_overrides.clear()

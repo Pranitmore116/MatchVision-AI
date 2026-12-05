@@ -387,7 +387,7 @@ export const MatchAnalysis: React.FC = () => {
 
                   {/* Live Telemetry Pills */}
                   {progressData?.metrics && (
-                    <div className="grid grid-cols-3 gap-2 pt-2 text-center">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 text-center">
                       <div className="p-2 rounded-lg bg-[#151926] border border-[#232a3e]">
                         <p className="text-[10px] text-slate-400 uppercase">Frames</p>
                         <p className="font-mono text-xs font-bold text-slate-200">
@@ -414,10 +414,10 @@ export const MatchAnalysis: React.FC = () => {
               {/* Completed View */}
               {activeJob.status === 'completed' && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
                       <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-xs font-semibold text-emerald-300">
                           Inference & Tracking Complete
                         </p>
@@ -429,7 +429,7 @@ export const MatchAnalysis: React.FC = () => {
 
                     <button
                       onClick={() => navigate(`/studio?jobId=${activeJob.id}`)}
-                      className="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer transition-all"
+                      className="w-full sm:w-auto justify-center px-4 py-2.5 sm:py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-emerald-500/20 cursor-pointer transition-all shrink-0"
                     >
                       <Film className="w-3.5 h-3.5" />
                       Open in Video Studio
@@ -598,7 +598,7 @@ export const MatchAnalysis: React.FC = () => {
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {(['fast', 'standard', 'detailed'] as const).map((mode) => (
                     <button
                       key={mode}

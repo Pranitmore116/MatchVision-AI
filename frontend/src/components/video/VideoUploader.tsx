@@ -176,7 +176,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-xl p-8 text-center cursor-pointer transition-all duration-200 ${
+          className={`border-2 border-dashed rounded-xl p-5 sm:p-8 text-center cursor-pointer transition-all duration-200 ${
             isDragging
               ? 'border-emerald-500 bg-emerald-500/5'
               : 'border-[#2a324b] hover:border-emerald-500/50 hover:bg-[#181d2c]/50'
@@ -233,18 +233,18 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({ onUploadSuccess })
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-3 mt-4">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2.5 sm:gap-3 mt-4">
             <button
               onClick={resetSelection}
               disabled={isUploading}
-              className="px-4 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-[#232b40] transition-colors disabled:opacity-50 cursor-pointer"
+              className="w-full sm:w-auto px-4 py-2.5 sm:py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-[#232b40] transition-colors disabled:opacity-50 cursor-pointer text-center"
             >
               Cancel
             </button>
             <button
               onClick={startUpload}
               disabled={isUploading}
-              className="px-5 py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-slate-950 flex items-center gap-2 transition-colors disabled:opacity-50 shadow-lg shadow-emerald-500/10 cursor-pointer"
+              className="w-full sm:w-auto justify-center px-5 py-2.5 sm:py-2 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-600 text-slate-950 flex items-center gap-2 transition-colors disabled:opacity-50 shadow-lg shadow-emerald-500/10 cursor-pointer"
             >
               {isUploading ? (
                 <>

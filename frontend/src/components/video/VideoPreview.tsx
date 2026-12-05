@@ -28,10 +28,10 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video, onDelete, isD
 
   return (
     <div className="bg-[#141824] border border-[#23293b] rounded-xl overflow-hidden">
-      <div className="p-4 border-b border-[#23293b] flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="p-3 sm:p-4 border-b border-[#23293b] flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Film className="w-4 h-4 text-emerald-400 shrink-0" />
-          <h3 className="text-sm font-semibold text-slate-200 truncate max-w-md">
+          <h3 className="text-sm font-semibold text-slate-200 truncate max-w-full sm:max-w-md">
             {video.original_filename}
           </h3>
         </div>
@@ -42,7 +42,7 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video, onDelete, isD
               type="button"
               onClick={() => setConfirmDelete(true)}
               disabled={isDeleting}
-              className="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+              className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-[11px] font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
               title="Delete this video and its analysis data"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -58,14 +58,14 @@ export const VideoPreview: React.FC<VideoPreviewProps> = ({ video, onDelete, isD
                   onDelete();
                 }}
                 disabled={isDeleting}
-                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
               >
                 {isDeleting ? 'Deleting...' : 'Confirm'}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="px-2 py-1 rounded-lg bg-[#1d2336] text-slate-300 text-[11px] cursor-pointer"
+                className="px-2.5 py-1.5 rounded-lg bg-[#1d2336] text-slate-300 text-[11px] cursor-pointer"
               >
                 Cancel
               </button>

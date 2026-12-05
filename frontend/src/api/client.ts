@@ -30,9 +30,15 @@ const STATIC_HOSTS = ['github.io', 'vercel.app', 'netlify.app', 'pages.dev'];
 const BACKEND_STORAGE_KEY = 'matchvision_backend_url';
 const AUTO_BACKEND_SESSION_KEY = 'matchvision_auto_backend';
 
+export function getEnvBackendUrl(): string {
+  const raw = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+  return raw ? String(raw).trim().replace(/\/+$/, '') : '';
+}
+
 export function getConfiguredBackendUrl(): string {
-  if (import.meta.env.VITE_API_BASE_URL) {
-    return String(import.meta.env.VITE_API_BASE_URL).replace(/\/+$/, '');
+  const envUrl = getEnvBackendUrl();
+  if (envUrl) {
+    return envUrl;
   }
   if (typeof window !== 'undefined') {
     const saved =
@@ -227,7 +233,7 @@ async function tryAutoConnectLocalEngine(): Promise<boolean> {
   } catch {
     // Clear stale auto-detected loopback session if local backend stopped/restarted
     window.sessionStorage.removeItem(AUTO_BACKEND_SESSION_KEY);
-    if (!window.localStorage.getItem(BACKEND_STORAGE_KEY) && !import.meta.env.VITE_API_BASE_URL) {
+    if (!window.localStorage.getItem(BACKEND_STORAGE_KEY) && !getEnvBackendUrl()) {
       api.defaults.baseURL = '/api';
       if (isStaticHost()) {
         api.defaults.adapter = staticAdapter;
@@ -298,7 +304,7 @@ async function ensureLiveBackendForMutation(): Promise<void> {
     typeof window !== 'undefined' &&
     STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix));
   const hasExplicitCustomBackend =
-    Boolean(import.meta.env.VITE_API_BASE_URL) ||
+    Boolean(getEnvBackendUrl()) ||
     (typeof window !== 'undefined' && Boolean(window.localStorage.getItem(BACKEND_STORAGE_KEY)));
 
   if (hostIsStatic && !hasExplicitCustomBackend) {
@@ -313,6 +319,12 @@ async function ensureLiveBackendForMutation(): Promise<void> {
 
 async function normalizeMutationError(err: any): Promise<Error> {
   if (!err?.response && (err?.message === 'Network Error' || err?.code === 'ERR_NETWORK')) {
+    const configured = getConfiguredBackendUrl();
+    if (configured && !configured.includes('127.0.0.1') && !configured.includes('localhost')) {
+      return new Error(
+        `Unable to reach backend server (${configured}). Please verify the server is running and CORS allows this origin.`
+      );
+    }
     const backendOnline = await tryAutoConnectLocalEngine();
     if (backendOnline) {
       return new Error(
@@ -345,7 +357,7 @@ export const apiClient = {
       typeof window !== 'undefined' &&
       STATIC_HOSTS.some((suffix) => window.location.hostname.toLowerCase().endsWith(suffix));
     const hasExplicitCustomBackend =
-      Boolean(import.meta.env.VITE_API_BASE_URL) ||
+      Boolean(getEnvBackendUrl()) ||
       (typeof window !== 'undefined' && Boolean(window.localStorage.getItem(BACKEND_STORAGE_KEY)));
 
     if (hostIsStatic && !hasExplicitCustomBackend) {

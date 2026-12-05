@@ -94,9 +94,9 @@ export const PlayerAnalytics: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-[#1f2536]">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-xl font-bold text-white flex items-center gap-2">
-              <User className="w-5 h-5 text-emerald-400" /> Player Analytics & Movement Intelligence
+          <div className="flex flex-wrap items-center gap-2 mb-1">
+            <h1 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+              <User className="w-5 h-5 text-emerald-400 shrink-0" /> Player Analytics & Movement Intelligence
             </h1>
             <span
               className={`text-[10px] font-mono px-2 py-0.5 rounded border flex items-center gap-1 ${
@@ -124,7 +124,7 @@ export const PlayerAnalytics: React.FC = () => {
         </div>
 
         {/* Job selector & Export */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
           <select
             value={selectedJobId}
             onChange={(e) => {
@@ -133,7 +133,7 @@ export const PlayerAnalytics: React.FC = () => {
               setSearchParams({ jobId: e.target.value });
             }}
             disabled={completedJobs.length === 0}
-            className="bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
+            className="w-full sm:w-auto min-w-0 bg-[#181d2c] border border-[#2a344d] rounded-lg px-3 py-2 sm:py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-emerald-500 cursor-pointer"
           >
             {completedJobs.length === 0 ? (
               <option value="">No completed jobs available</option>
