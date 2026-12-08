@@ -9,6 +9,8 @@
 [![OpenCV](https://img.shields.io/badge/OpenCV-Headless-5C3EE8?style=flat&logo=opencv&logoColor=white)](https://opencv.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL_Mode-003B57?style=flat&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 
+📄 **[Read the Full 13-Section IEEE Technical Report (PDF)](docs/MatchVision_AI_IEEE_Report.pdf)**
+
 ---
 
 ## 📌 Executive Summary
